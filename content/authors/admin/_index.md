@@ -124,6 +124,8 @@ AGI Foundations team at Amazon.
 
 My long-term goal is developing a mechanistic understanding of large-scale neural networks that results in practical benefits. Feel free to reach out, if you are interested in any of these topics!
 
+We tried to write an accessible blog post on how to scale MoE architectures here: [MoE Practitioner Blog Post](/blog/moe-practitioner/)
+
 <!-- We potentially have **internship positions** available in Tübingen. If you have experience in neural network scaling or are genuinely interested in working at the intersection between deep learning theory and practice (see publications below), **feel free to reach out!** -->
 
 Previously, I was a PhD student in the 'Theory of Machine Learning' group at the University of Tübingen supervised by [Ulrike von Luxburg](https://www.tml.cs.uni-tuebingen.de/team/index.php) and [Bedartha Goswami](https://machineclimate.de/people/goswami/).

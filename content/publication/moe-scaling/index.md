@@ -21,7 +21,7 @@ share: false
 url_pdf: 'https://arxiv.org/pdf/2605.14200'
 url_code: 'https://github.com/vankadara-lab/mssp-moe'
 url_dataset: ''
-url_poster: ''
+url_poster: 'https://mohawastaken.github.io/publication/moe-scaling/MSSP_MOE_POSTER_NEURIPS.png'
 url_project: ''
 url_slides: ''
 url_source: ''
