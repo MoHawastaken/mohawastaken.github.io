@@ -282,7 +282,7 @@
     <span class="lab">IN SHORT</span>
     <ul>
       <li><b>MSSP is a joint scaling rule</b> of layerwise initialization and optimizer hyperparameters as a function of model size that enables predictable, scale-stable scaling in MoEs.</li>
-      <li>Using MSSP, <b>hyperparameters reliably transfer in MoEs</b> across co-scaling regimes of width, depth, expert width and number of experts. Tuned once at a small base width, MSSP beats standard scaling with a learning rate tuned at every width after 10B tokens, by <b>up to 0.06 nats</b>.</li>
+      <li>Using MSSP, <b>hyperparameters reliably transfer in MoEs</b> across co-scaling regimes of width, depth, expert width and number of experts. Tuned once at a small base width, MSSP beats standard scaling with a learning rate tuned at every width after 10B tokens, and the performance gap is increasing with model size.</li>
       <li><b>Tied expert initialization leads to more specialization, not less.</b> Whenever width and expert width co-scale, all experts share their initial weights. Due to top-<i>K</i> selection, different experts see different data, so they specialize over the course of training. After about 600 steps, MSSP's experts are more diverse than μP's.</li>
       <li><b>Tuning the layerwise multipliers at base size</b> improves transfer and performance at all scales. In MoEs in particular, the natural scales of the initialization and update terms can differ by orders of magnitude.</li>
       <li><b>Load balancing can be scale stable</b>, with QB expert biases or an auxiliary loss on normalized scores. Unnormalized auxiliary losses push the router logits down over the course of training, even when correctly scaled. Load-balancing terms should be averaged over layers, not summed.</li>
@@ -861,7 +861,9 @@ The same decomposition applies to the backward pass, where the gradient that rea
   <li><span class="k">Router</span><span>Histogram of the router logits over steps and widths (Figure&nbsp;10).</span></li>
 </ul>
 
-<p>The layerwise multipliers also decide which of these terms dominate. With all multipliers at one and only the global learning rate tuned, MSSP still has the correct width exponents, but the dynamics are far from those of the tuned model (Figure&nbsp;18). In the first 50 steps the aggregated MoE output is still mostly its initialization, and afterwards it grows 30- to 40-fold as the init-propagating term takes over. With the tuned multipliers, the initialization is a hundred times smaller, the init-propagating term carries about 90% of the output after 50 steps, and the output stays below 0.2 in RMS. In both, the update of the expert output weights acting on the initial features, the effective-init term, stays below 2% of the output.</p>
+<h3 id="absmult"><span class="h3t">Beyond scaling: the multipliers tuned at base size</span></h3>
+
+<p>Everything above concerns how each term scales with width. A separate question is its absolute size, which the layerwise multipliers tuned once at base size decide (<a href="#multipliers">tuning section</a>). They decide which of these terms dominate at every scale. With all multipliers at one and only the global learning rate tuned, MSSP still has the correct width exponents, but the dynamics are far from those of the tuned model (Figure&nbsp;18). In the first 50 steps the aggregated MoE output is still mostly its initialization, and afterwards it grows 30- to 40-fold as the init-propagating term takes over. With the tuned multipliers, the initialization is a hundred times smaller, the init-propagating term carries about 90% of the output after 50 steps, and the output stays below 0.2 in RMS. In both, the update of the expert output weights acting on the initial features, the effective-init term, stays below 2% of the output.</p>
 
 <figure class="figure figure--wide" id="haggfig">
   <div class="figure__frame int">
