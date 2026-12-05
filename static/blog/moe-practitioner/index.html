@@ -94,7 +94,7 @@
   .pill.opt { flex-direction: row; gap: 0.4rem; min-width: 0; }
   .pill.opt b { font-weight: 700; }
 
-  /* the three canonical paths, cards double as the controls of Figure 6 */
+  /* the three canonical paths, cards double as the controls of Figure 5 */
   .paths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin: 0.4rem 0 1.3rem; }
   .path { border: 1.8px solid var(--c); border-radius: 12px; padding: 0.75rem 0.9rem 0.85rem; text-align: center; min-width: 0; }
   .path .rg { display: block; margin: 0 0 0.15rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.13em; text-transform: uppercase; color: var(--c); opacity: 0.85; }
@@ -287,7 +287,7 @@
       <li><b>MSSP is a joint scaling rule</b> of layerwise initialization and optimizer hyperparameters as a function of model size that enables predictable, scale-stable scaling in MoEs. It covers arbitrary scaling paths of width, depth, expert width and number of experts, and we characterize the limiting training dynamics along them.</li>
       <li>Using MSSP, <b>hyperparameters reliably transfer</b> along these scaling paths, tuned once at a small base width.</li>
       <li><b>MSSP outperforms standard scaling at a fraction of the compute</b>, even when the learning rate of standard scaling is retuned at every width. At <i>N</i>&nbsp;=&nbsp;2048 after 10B tokens, MSSP matches standard scaling with an estimated 59% of the compute with many fine-grained experts and 74% with many large experts, and the saving grows with model size.</li>
-      <li><b>Tuning the layerwise multipliers at base size</b> improves transfer and performance at all scales.</li>
+      <li><b>Tuning the per-class multipliers at base size</b> improves transfer and performance at all scales.</li>
       <li><b>We derive the correct scaling of load-balancing losses.</b> On normalized scores, the auxiliary loss performs on par with hyperparameter-free QB expert biases at every width. On unnormalized scores, it drives the router logits down and performs worse at increasing model scale.</li>
       <li><b>Adam's ε has to scale per tensor class</b>, or expert updates vanish at frontier scale.</li>
     </ul>
@@ -299,12 +299,12 @@
 
 <p class="lede">Earlier work on transfer in MoEs <a class="cite" href="#ref-malasnicki">[1]</a><a class="cite" href="#ref-jiang">[2]</a> operated under the assumption that μP would transfer its desirable properties to MoEs. We derive μP for MoEs from its principles and show that it is not fully scale stable, because the expert aggregation operation breaks transfer under μP. Extending the principles of μP by further desiderata leads to the correction which we call the <em>Maximally Scale-Stable Parameterization (MSSP)</em>. MSSP covers arbitrary scaling paths, from a fixed number of experts to many fine-grained or many large experts, for SGD, AdamW and Muon.</p>
 
-<p class="lede">In this post, by standard scaling, we mean the usual practice: every weight initialized with variance 1/fan-in, one global AdamW learning rate and ε&nbsp;=&nbsp;10<sup>−8</sup> for all layers, no layerwise multipliers or ε scaling, and the learning rate retuned at every width. Our standard-scaling runs otherwise match MSSP, with the same MoE architecture and QB load balancing.</p>
+<p class="lede">In this post, by standard scaling, we mean the usual practice: every weight initialized with variance 1/fan-in, one global AdamW learning rate and ε&nbsp;=&nbsp;10<sup>−8</sup> for all layers, no per-class multipliers or ε scaling, and the learning rate retuned at every width. Our standard-scaling runs otherwise match MSSP, with the same MoE architecture and QB load balancing.</p>
 
 <h2 id="impact">What we show</h2>
 
 <ul class="wins">
-  <li><strong>Hyperparameters transfer in MoEs.</strong> Under MSSP, the learning rate tuned at base width <i>N</i>&nbsp;=&nbsp;256 transfers to large widths and depths (Figure&nbsp;1). Under μP the optimum shifts slightly when the number of experts grows, and under standard scaling it shifts as well. With the residual branches scaled by 1/<i>L</i>, the infinite-depth limit is well defined <a class="cite" href="#ref-bordelon">[3]</a><a class="cite" href="#ref-completep">[4]</a>, and the learning rate transfers across depth too.</li>
+  <li><strong>Hyperparameters transfer in MoEs.</strong> Under MSSP, the learning rate tuned at base width <i>N</i>&nbsp;=&nbsp;256 transfers to large widths and depths (Figure&nbsp;1). Under standard scaling the optimum shifts. With the residual branches scaled by 1/<i>L</i>, the infinite-depth limit is well defined <a class="cite" href="#ref-bordelon">[3]</a><a class="cite" href="#ref-completep">[4]</a>, and the learning rate transfers across depth too.</li>
 </ul>
 
 <figure class="figure figure--wide" id="widthfig">
@@ -315,20 +315,20 @@
       <button type="button" class="pfs" aria-pressed="false"><span class="n">3</span>One run per larger scale is enough</button>
     </div>
     <div class="duo2">
-      <div class="chart"><svg id="width-svg" viewBox="0 0 640 380" role="img" aria-label="Validation loss against learning rate for widths 256 to 2048 under MSSP in Regime III with QB. All widths have their best learning rate at 7.7 times ten to the minus 3, and wider models reach lower loss."></svg><div class="tip" id="width-tip"></div></div>
+      <div class="chart"><svg id="width-svg" viewBox="0 0 640 380" role="img" aria-label="Validation loss against learning rate for widths 256 to 2048 under MSSP with many large experts and QB. All widths have their best learning rate at 7.7 times ten to the minus 3, and wider models reach lower loss."></svg><div class="tip" id="width-tip"></div></div>
       <div class="chart"><svg id="depth-svg" viewBox="0 0 640 380" role="img" aria-label="Validation loss against learning rate for depths 8 to 128 under 1/L residual scaling. All depths have their best learning rate at 1.2 times ten to the minus 2, and deeper models reach lower loss."></svg><div class="tip" id="depth-tip"></div></div>
     </div>
   </div>
-  <figcaption><strong>Figure 1. Clean learning-rate transfer from small to large scale in MSSP.</strong> Learning-rate transfer under MSSP across width (left) and depth (right), stars at the optimum, darker is larger. Left: Regime III Transformer MoE (many large experts, 8 layers), QB load balancing, 2.5B tokens, one seed, widths <i>N</i>&nbsp;=&nbsp;256 to 2048. Right: Regime III at <i>N</i>&nbsp;=&nbsp;256 (<i>M</i>&nbsp;=&nbsp;8, <i>K</i>&nbsp;=&nbsp;4) with 1/<i>L</i> residual scaling, auxiliary-loss load balancing, 2.5B tokens, one seed, depths <i>L</i>&nbsp;=&nbsp;8 to 128. In both, every scale has its optimum at the same grid point.</figcaption>
+  <figcaption><strong>Figure 1. Clean learning-rate transfer from small to large scale in MSSP.</strong> Learning-rate transfer under MSSP across width (left) and depth (right), stars at the optimum, darker is larger. Left: Transformer MoE with many large experts (8 layers), QB load balancing, 2.5B tokens, one seed, widths <i>N</i>&nbsp;=&nbsp;256 to 2048. Right: many large experts at <i>N</i>&nbsp;=&nbsp;256 (<i>M</i>&nbsp;=&nbsp;8, <i>K</i>&nbsp;=&nbsp;4) with 1/<i>L</i> residual scaling, auxiliary-loss load balancing, 2.5B tokens, one seed, depths <i>L</i>&nbsp;=&nbsp;8 to 128. In both, every scale has its optimum at the same grid point.</figcaption>
 </figure>
 
 <ul class="wins">
-  <li><strong>Better models for less compute.</strong> MSSP changes only the initialization relative to μP, and unlike standard scaling it needs no learning rate tuning at scale. As soon as the number of experts grows, μP and MSSP improve more and more over standard scaling as the model grows, even though its learning rate is retuned at every width (Figure&nbsp;2). At <i>N</i>&nbsp;=&nbsp;2048 after 10B tokens, standard scaling would need an estimated 1.7× the compute of MSSP to match it with many fine-grained experts and 1.35× with many large experts. In other words, MSSP clearly outperforms standard scaling.</li>
+  <li><strong>Better models for less compute.</strong> MSSP refines μP and performs at least as well as μP. It changes only the tensorwise initialization and learning rate, and it does not need learning-rate tuning per model size, so it saves compute while improving performance. As soon as the number of experts grows, MSSP improves more and more over standard scaling as the model grows, even though its learning rate is retuned at every width (Figure&nbsp;2). At <i>N</i>&nbsp;=&nbsp;2048 after 10B tokens, standard scaling would need an estimated 1.7× the compute of MSSP to match it with many fine-grained experts and 1.35× with many large experts. In other words, MSSP clearly outperforms standard scaling.</li>
 </ul>
 
 <figure class="figure">
-  <div class="figure__frame clear"><img src="assets/projects/2026_scaling-moe/blog/practitioner/improvement-over-sp-10b-wide.png" alt="Validation loss improvement over standard scaling after 10B tokens against width 256 to 2048, for μP and MSSP with many fine-grained and many large experts. With many fine-grained experts, μP and MSSP both rise from 0.02 to 0.06 nats. With many large experts, MSSP rises from 0.016 to 0.029 and μP from 0.003 to 0.012."></div>
-  <figcaption><strong>Figure 2. MSSP improves performance whenever the number of experts grows.</strong> Validation loss improvement over standard scaling after 10B tokens with QB load balancing, one seed, for the scaling paths where the number of experts grows. The learning rate of standard scaling is tuned on a factor-2 grid at every width. μP and MSSP use one learning rate per path, tuned at <i>N</i>&nbsp;=&nbsp;256 on a grid of comparable resolution (factor 1.67). With many fine-grained experts both improve over standard scaling by 0.06 nats at <i>N</i>&nbsp;=&nbsp;2048. With many large experts MSSP improves by 0.016 to 0.029 nats and μP by at most 0.012.</figcaption>
+  <div class="figure__frame clear"><img src="assets/projects/2026_scaling-moe/blog/practitioner/improvement-over-sp-10b-wide.png" alt="Validation loss improvement over standard scaling after 10B tokens against width 256 to 2048, for MSSP with many fine-grained and many large experts. With many fine-grained experts, MSSP rises from 0.02 to 0.06 nats. With many large experts, it rises from 0.016 to 0.029."></div>
+  <figcaption><strong>Figure 2. MSSP improves performance whenever the number of experts grows.</strong> Validation loss improvement over standard scaling after 10B tokens with QB load balancing, one seed, for the scaling paths where the number of experts grows. The learning rate of standard scaling is tuned on a factor-2 grid at every width. MSSP uses one learning rate per path, tuned at <i>N</i>&nbsp;=&nbsp;256 on a grid of comparable resolution (factor 1.67). With many fine-grained experts MSSP improves over standard scaling by 0.06 nats at <i>N</i>&nbsp;=&nbsp;2048, and with many large experts by 0.016 to 0.029 nats.</figcaption>
 </figure>
 
 <ul class="wins">
@@ -340,7 +340,7 @@
   <figcaption><strong>Figure 3. Empirical MoE scaling-law studies should be repeated using MSSP.</strong> Validation loss after 10B tokens against active non-embedding parameters, QB load balancing, one seed. Dense μP Transformers at widths 256 to 4096 and MoEs under MSSP with few large experts, many fine-grained experts and many large experts. At <i>N</i>&nbsp;=&nbsp;2048, many large experts under MSSP reach 2.36 with 1.2B active parameters, below a dense μP Transformer with 1.6B (2.39). Keeping the number of experts fixed is suboptimal, and many large experts beat many fine-grained experts. The optimal scaling of <i>K</i> needs further ablations at a larger token horizon.</figcaption>
 </figure>
 
-<h2 id="space">Mixture-of-experts: a richer scaling space</h2>
+<h2 id="space">Mixture-of-experts add further scaling axes</h2>
 
 <figure class="strip">
   <img src="assets/projects/2026_scaling-moe/blog/practitioner/transformer-block.png" width="1500" height="271" alt="A Transformer block, repeated L times: RMS norm, attention, a residual connection, RMS norm, and the MoE block (dashed) in place of the MLP, with a second residual connection. Legend: active experts in coral, inactive experts in grey.">
@@ -351,142 +351,11 @@
   <figcaption><b>Figure 4. The MoE block.</b> Top: a Transformer block, repeated <i>L</i> times, with the MoE block (dashed) in place of the MLP. Right: the MoE block, with the active experts in coral.</figcaption>
 </figure>
 
-<p>While scaling rules like μP are well developed for scaling the width of dense models, nearly all frontier language models are now mixture-of-experts architectures, or MoEs. In an MoE Transformer, the MLP in each block is replaced by several MLPs, called the experts, together with a router, which sends each token to the top <i>K</i> of the <i>M</i> experts (Figure&nbsp;4). At the same FLOPs per token, adding more experts steadily improves performance <a class="cite" href="#ref-switch">[5]</a>.</p>
+<p>In an MoE Transformer, the MLP of each block is replaced by <i>M</i> expert MLPs and a router that sends each token to the top <i>K</i> of them (Figure&nbsp;4). At the same FLOPs per token, more experts improve performance <a class="cite" href="#ref-switch">[5]</a>.</p>
 
 <h3><span class="h3t">Scaling axes and scaling paths</span></h3>
 
-<div class="axrow">
-<figure class="axesfig" id="axesfig">
-  <svg id="axsvg" viewBox="0 0 360 236" role="img" aria-labelledby="axcap"></svg>
-  <figcaption id="axcap"><b>Figure 5. MoEs add scaling axes beyond width and depth.</b> The scaling axes of an MoE block, growing one at a time: <span id="axnow" class="axnow">width <i>N</i></span>. Click to pause.</figcaption>
-</figure>
-<script>
-(function () {
-  var svg = document.getElementById('axsvg');
-  var now = document.getElementById('axnow');
-  var fig = document.getElementById('axesfig');
-  if (!svg) return;
-  var NS = 'http://www.w3.org/2000/svg';
-  var C = { ink: '#22253A', navy: '#3D405B', coral: '#E07A5F', grey: '#B5B5A7', cream: '#ECE3D0', line: '#3D405B' };
-  var ACTIVE = [1, 4, 6];
-  var BASE = { n: 4, m: 4, ne: 3, k: 1 }, FULL = { n: 8, m: 8, ne: 6, k: 3 };
-  var STEPS = [
-    { key: 'n', html: 'width <i>N</i>', col: C.navy },
-    { key: 'm', html: 'number of experts <i>M</i>', col: C.coral },
-    { key: 'ne', html: 'expert width <i>N<sub>e</sub></i>', col: C.coral },
-    { key: 'k', html: 'active experts <i>K</i>', col: C.coral }
-  ];
-  var HOLD0 = 900, GROW = 1300, HOLD = 900, HOLDEND = 1900, FADE = 450;
-  var CYCLE = HOLD0 + STEPS.length * (GROW + HOLD) + HOLDEND + 2 * FADE;
-  function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
-  function el(name, attrs, parent) {
-    var e = document.createElementNS(NS, name);
-    for (var a in attrs) e.setAttribute(a, attrs[a]);
-    (parent || svg).appendChild(e); return e;
-  }
-  function state(t) {
-    var s = { n: BASE.n, m: BASE.m, ne: BASE.ne, k: BASE.k }, cur = -1, op = 1;
-    var x = t - HOLD0;
-    for (var i = 0; i < STEPS.length; i++) {
-      var key = STEPS[i].key;
-      if (x <= 0) break;
-      cur = i;
-      var g = Math.min(1, x / GROW);
-      s[key] = BASE[key] + (FULL[key] - BASE[key]) * ease(g);
-      x -= GROW + HOLD;
-    }
-    if (x > 0) { cur = 4; }
-    var tail = t - (CYCLE - 2 * FADE);
-    if (tail > 0) op = tail < FADE ? 1 - tail / FADE : (tail - FADE) / FADE;
-    if (tail > FADE) { s = { n: BASE.n, m: BASE.m, ne: BASE.ne, k: BASE.k }; cur = -1; }
-    return { s: s, cur: cur, op: op };
-  }
-  var lastCur = null;
-  function label(cur) {
-    if (cur === lastCur) return; lastCur = cur;
-    if (cur >= 0 && cur < 4) { now.innerHTML = STEPS[cur].html; now.style.color = STEPS[cur].col; }
-    else if (cur === 4) { now.innerHTML = 'all four axes'; now.style.color = C.navy; }
-    else { now.innerHTML = 'width <i>N</i>'; now.style.color = C.navy; }
-  }
-  function draw(st) {
-    var s = st.s;
-    while (svg.firstChild) svg.removeChild(svg.firstChild);
-    var g = el('g', { opacity: st.op.toFixed(3) });
-    var hl = st.cur;
-    // residual stream column
-    var rx = 34, rw = 30, dot = 19, cy = 128;
-    var nFull = Math.floor(s.n + 1e-6), nFrac = s.n - nFull;
-    var rh = s.n * dot + 14, ry = cy - rh / 2;
-    el('rect', { x: rx, y: ry, width: rw, height: rh, rx: 9, fill: 'none', stroke: hl === 0 ? C.navy : C.line, 'stroke-width': hl === 0 ? 2.4 : 1.4 }, g);
-    for (var i = 0; i < Math.ceil(s.n - 1e-6); i++) {
-      var a = i < nFull ? 1 : nFrac;
-      el('circle', { cx: rx + rw / 2, cy: ry + 7 + dot / 2 + i * dot, r: 5.2, fill: C.navy, opacity: a.toFixed(3) }, g);
-    }
-    var tN = el('text', { x: rx - 7, y: cy + 5, 'text-anchor': 'end', 'font-size': 15, 'font-style': 'italic', fill: hl === 0 ? C.navy : C.ink, 'font-weight': hl === 0 ? 700 : 400 }, g); tN.textContent = 'N';
-    var tl = el('text', { x: rx + rw / 2, y: ry + rh + 15, 'text-anchor': 'middle', 'font-size': 10.5, fill: '#5E5A5C' }, g); tl.textContent = 'residual stream';
-    // experts
-    var x0 = 98, cw = 22, gap = 8, top = 70, ndot = 15;
-    var mFull = Math.floor(s.m + 1e-6), mFrac = s.m - mFull, mCnt = Math.ceil(s.m - 1e-6);
-    var neFull = Math.floor(s.ne + 1e-6), neFrac = s.ne - neFull;
-    var ch = s.ne * ndot + 12;
-    // router
-    var rEnd = x0 + s.m * (cw + gap) - gap;
-    var routerY = 22, routerH = 24;
-    el('rect', { x: x0 - 4, y: routerY, width: Math.max(0, rEnd - x0 + 8), height: routerH, rx: 8, fill: 'none', stroke: hl === 1 ? C.coral : C.line, 'stroke-width': hl === 1 ? 2.2 : 1.4 }, g);
-    var tr = el('text', { x: x0 - 2, y: routerY - 6, 'font-size': 10.5, fill: '#5E5A5C' }, g); tr.textContent = 'router';
-    // input line from residual to router and experts
-    el('path', { d: 'M' + (rx + rw) + ' ' + cy + ' H 78 V ' + (routerY + routerH / 2) + ' H ' + (x0 - 4), fill: 'none', stroke: C.line, 'stroke-width': 1.2 }, g);
-    el('path', { d: 'M 78 ' + (top + ch / 2) + ' H ' + (x0 - 2), fill: 'none', stroke: C.line, 'stroke-width': 1.2 }, g);
-    var kFull = Math.floor(s.k + 1e-6), kFrac = s.k - kFull;
-    for (var j = 0; j < mCnt; j++) {
-      var aj = j < mFull ? 1 : mFrac;
-      var xj = x0 + j * (cw + gap);
-      var act = 0, idx = ACTIVE.indexOf(j);
-      if (idx >= 0) act = idx < kFull ? 1 : (idx === kFull ? kFrac : 0);
-      var gj = el('g', { opacity: aj.toFixed(3) }, g);
-      // router dot
-      el('circle', { cx: xj + cw / 2, cy: routerY + routerH / 2, r: 4.6, fill: C.navy }, gj);
-      // routing line to active experts
-      if (act > 0) el('line', { x1: xj + cw / 2, y1: routerY + routerH, x2: xj + cw / 2, y2: top - 2, stroke: C.coral, 'stroke-width': 1.6, opacity: act.toFixed(3) }, gj);
-      // expert column: grey base, coral overlay by activity
-      el('rect', { x: xj, y: top, width: cw, height: ch, rx: 4, fill: C.grey, stroke: '#8f8f84', 'stroke-width': 0.8 }, gj);
-      if (act > 0) el('rect', { x: xj, y: top, width: cw, height: ch, rx: 4, fill: C.coral, stroke: '#b85c43', 'stroke-width': 0.8, opacity: act.toFixed(3) }, gj);
-      for (var q = 0; q < Math.ceil(s.ne - 1e-6); q++) {
-        var aq = q < neFull ? 1 : neFrac;
-        el('circle', { cx: xj + cw / 2, cy: top + 6 + ndot / 2 + q * ndot, r: 4, fill: C.navy, opacity: aq.toFixed(3) }, gj);
-      }
-    }
-    // labels for M, N_e, K
-    var tM = el('text', { x: rEnd + 12, y: routerY + routerH / 2 + 5, 'font-size': 15, 'font-style': 'italic', fill: hl === 1 ? C.coral : C.ink, 'font-weight': hl === 1 ? 700 : 400 }, g); tM.textContent = 'M';
-    var tNe = el('text', { x: rEnd + 12, y: top + ch / 2 + 5, 'font-size': 15, 'font-style': 'italic', fill: hl === 2 ? C.coral : C.ink, 'font-weight': hl === 2 ? 700 : 400 }, g);
-    tNe.textContent = 'N';
-    var sub = el('tspan', { dy: 4, 'font-size': 11 }, tNe); sub.textContent = 'e';
-    var tK = el('text', { x: x0 + (rEnd - x0) / 2, y: top + ch + 20, 'text-anchor': 'middle', 'font-size': 10.5, fill: '#5E5A5C' }, g);
-    var k1 = el('tspan', {}, tK); k1.textContent = 'experts, ';
-    var kt = el('tspan', { 'font-style': 'italic', 'font-size': 15, fill: hl === 3 ? C.coral : C.ink, 'font-weight': hl === 3 ? 700 : 400 }, tK); kt.textContent = 'K';
-    var kr = el('tspan', {}, tK); kr.textContent = ' of them active (coral)';
-  }
-  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce) { draw({ s: FULL, cur: 4, op: 1 }); label(4); fig.querySelector('figcaption').lastChild.textContent = '.'; return; }
-  var t0 = null, paused = false, pauseAt = 0;
-  function frame(ts) {
-    if (paused) return;
-    if (t0 === null) t0 = ts;
-    var t = (ts - t0) % CYCLE;
-    var st = state(t); draw(st); label(st.cur);
-    requestAnimationFrame(frame);
-  }
-  svg.addEventListener('click', function () {
-    if (paused) { paused = false; t0 = performance.now() - pauseAt; requestAnimationFrame(frame); }
-    else { paused = true; pauseAt = (performance.now() - t0) % CYCLE; }
-  });
-  draw(state(0)); label(-1);
-  requestAnimationFrame(frame);
-})();
-</script>
-
-<p>Compared to dense architectures, MoEs introduce additional scaling axes that must be coordinated jointly with the width <i>N</i> and the depth <i>L</i>: the number of experts <i class="ax">M</i>, the expert width <i class="ax">N<sub>e</sub></i>, and the number of active experts <i class="ax">K</i> (Figure&nbsp;5).</p>
-</div>
+<p>Beyond the width <i>N</i> and the depth <i>L</i>, MoEs add three scaling axes, the number of experts <i>M</i>, the expert width <i>N<sub>e</sub></i> and the number of active experts <i>K</i>.</p>
 
 <div class="pills" role="list" aria-label="Scaling axes">
   <span class="pill" role="listitem"><i>N</i><small>width</small></span>
@@ -497,24 +366,22 @@
   <span class="pill c" role="listitem"><i>K</i><small>active experts</small></span>
 </div>
 
-<p class="def">The <strong>scaling path</strong> specifies which of these axes we grow together, and at which relative rates, as we move along the compute axis.</p>
+<p class="def">A <strong>scaling path</strong> specifies which of these axes we grow together, and at which relative rates.</p>
 
-<p>These axes don’t generally commute, so we get a <span class="k">combinatorial space of scaling paths</span>.</p>
-
-<h3 class="navy"><span class="h3t">Three canonical scaling paths</span></h3>
+<p><a href="#mup">Appendix&nbsp;A</a> gives an intuitive introduction to μP, and <a href="#why">Appendix&nbsp;B</a> explains why MSSP provides a necessary scale-stability correction in MoEs.</p>
 
 <div class="axrow flip">
-<p>Since the axes don’t commute, we start with three canonical scaling paths and then build on what we learn there to generalize to arbitrary scaling paths (Figure&nbsp;6). In our experiments, and in the rest of this post, they are Regimes I, II and III.</p>
+<p>We start from three canonical scaling paths, which differ in which dimensions co-scale with the width and which stay fixed, and generalize to arbitrary scaling paths from there (Figure&nbsp;5).</p>
 
 <figure class="pathsfig" id="pathsfig">
   <div class="pfwrap" id="pfwrap"><iframe id="pfif" src="assets/projects/2026_scaling-moe/blog/practitioner/fig/paths.html#auto" title="The MoE block along the three canonical scaling paths" tabindex="-1"></iframe></div>
-  <figcaption><b>Figure 6. Three canonical scaling paths.</b> The MoE block along the three canonical scaling paths: <span id="panow" class="panow">many large experts</span>.</figcaption>
+  <figcaption><b>Figure 5. Three canonical scaling paths.</b> The MoE block along the three canonical scaling paths: <span id="panow" class="panow">many large experts</span>.</figcaption>
 </figure>
 </div>
-<div class="paths pick" role="group" aria-label="Scaling paths in Figure 6">
-  <button type="button" class="path p-few" data-k="few" aria-pressed="false"><span class="rg">Regime I</span><span class="nm">Few large experts</span><span class="mx"><i>M</i>, <i>K</i> = Θ(1), &nbsp;<i>N</i> ≍ <i>N<sub>e</sub></i> → ∞</span><span class="ds">The number of experts stays fixed.</span></button>
-  <button type="button" class="path p-fine" data-k="fine" aria-pressed="false"><span class="rg">Regime II</span><span class="nm">Many fine-grained experts</span><span class="mx"><i>N</i> ≍ <i>M</i> ≍ <i>K</i> → ∞, &nbsp;<i>N<sub>e</sub></i> = Θ(1)</span><span class="ds">The expert width stays fixed, as increasingly favoured in modern MoE designs.</span></button>
-  <button type="button" class="path p-large" data-k="all" aria-pressed="false"><span class="rg">Regime III</span><span class="nm">Many large experts</span><span class="mx"><i>N</i> ≍ <i>N<sub>e</sub></i> ≍ <i>M</i> ≍ <i>K</i> → ∞</span><span class="ds">All dimensions grow proportionally.</span></button>
+<div class="paths pick" role="group" aria-label="Scaling paths in Figure 5">
+  <button type="button" class="path p-few" data-k="few" aria-pressed="false"><span class="nm">Few large experts</span><span class="mx"><i>N</i>, <i>N<sub>e</sub></i> co-scale</span><span class="ds"><i>M</i> and <i>K</i> stay fixed.</span></button>
+  <button type="button" class="path p-fine" data-k="fine" aria-pressed="false"><span class="nm">Many fine-grained experts</span><span class="mx"><i>N</i>, <i>M</i>, <i>K</i> co-scale</span><span class="ds"><i>N<sub>e</sub></i> stays fixed, as increasingly favoured in modern MoE designs.</span></button>
+  <button type="button" class="path p-large" data-k="all" aria-pressed="false"><span class="nm">Many large experts</span><span class="mx"><i>N</i>, <i>N<sub>e</sub></i>, <i>M</i>, <i>K</i> co-scale</span><span class="ds">No dimension stays fixed.</span></button>
 </div>
 <script>
 (function () {
@@ -545,22 +412,9 @@
 })();
 </script>
 
-<h3 class="navy"><span class="h3t">Optimizers</span></h3>
 
-<p>We consider SGD, Adam, and Muon, each with its own hyperparameters.</p>
-<div class="pills" role="list" aria-label="Optimizers">
-  <span class="pill opt" role="listitem"><b>SGD</b> <span><i>η</i>, wd</span></span>
-  <span class="pill opt" role="listitem"><b>Adam</b> <span><i>η</i>, <i>ε</i>, <i>β</i><sub>1</sub>, <i>β</i><sub>2</sub>, wd</span></span>
-  <span class="pill opt" role="listitem"><b>Muon</b> <span><i>η</i>, <i>μ</i>, wd</span></span>
-</div>
 
-<h2 id="rules">From <span class="nt">μ</span>P to MSSP</h2>
-
-<p>μP follows from three principles, the μ-desiderata. Every layer keeps learning features stably, every layer’s update contributes to the output at maximal scale, and Adam’s ε scales like the gradient it is added to (<a href="#mup">Appendix&nbsp;A</a>). Applied to an MoE, they give a μP for every scaling path. But the μ-desiderata only constrain the immediate forward contribution of each trainable weight. The expert aggregation and the backward pass also contain terms, and under μP some of them vanish with scale, so the training dynamics still change with width (<a href="#why">Appendix&nbsp;B</a>). MSSP extends the μ-desiderata by requiring that every contribution, forward, backward and through the aggregation, stays of order one.</p>
-
-<p>On the three canonical paths, this changes only the initialization of the MoE layer. With few large experts the router starts at zero, with many fine-grained experts the expert outputs are initialized larger, and with many large experts all experts share their initial weights. On a general path, the experts share their initial weights within <i>G</i>&nbsp;≍&nbsp;<i>N</i>/<i>N<sub>e</sub></i> groups and are independent across groups. MSSP exists whenever the active expert width <i>K N<sub>e</sub></i> grows at least as fast as <i>N</i>, which includes fixed <i>K</i> with <i>N<sub>e</sub></i>&nbsp;≍&nbsp;<i>N</i>. If <i>K N<sub>e</sub></i> grows slower, as for fixed <i>K</i> and fixed <i>N<sub>e</sub></i>, no parameterization in our class is maximally scale stable.</p>
-
-<h3 class="navy"><span class="h3t">MSSP for SGD, AdamW and Muon</span></h3>
+<h2 id="rules">MSSP for SGD, AdamW and Muon</h2>
 
 <p>MSSP is a set of scaling rules for the initialization, learning rate and Adam ε of every weight, plus an initialization scheme for the experts. Applied to a model tuned at base width <i>N</i>&nbsp;=&nbsp;256, it keeps the training dynamics comparable as the model grows.</p>
 
@@ -569,9 +423,9 @@
   <thead>
     <tr>
       <th>Weight</th>
-      <th>Regime I<span class="rg"><i>N</i>, <i>N<sub>e</sub></i> → ∞</span></th>
-      <th>Regime II<span class="rg"><i>N</i>, <i>M</i>, <i>K</i> → ∞</span></th>
-      <th>Regime III<span class="rg"><i>N</i>, <i>M</i>, <i>K</i>, <i>N<sub>e</sub></i> → ∞</span></th>
+      <th>Few large experts<span class="rg"><i>N</i>, <i>N<sub>e</sub></i> co-scale<br><i>M</i>, <i>K</i> fixed</span></th>
+      <th>Many fine-grained experts<span class="rg"><i>N</i>, <i>M</i>, <i>K</i> co-scale<br><i>N<sub>e</sub></i> fixed</span></th>
+      <th>Many large experts<span class="rg"><i>N</i>, <i>M</i>, <i>K</i>, <i>N<sub>e</sub></i> co-scale</span></th>
       <th>General path<span class="rg"><i>K N<sub>e</sub></i> ∈ Ω(<i>N</i>)</span></th>
     </tr>
   </thead>
@@ -604,7 +458,9 @@
 </div>
 <p class="tblcap"><strong>MSSP for SGD, AdamW and Muon, MoE weights.</strong> All other weights follow μP (hidden weights: initialization (fan-in)<sup>−1/2</sup>, learning rate (fan-in)<sup>−1</sup>, ε ∝ <i>N</i><sup>−1</sup><i>L</i><sup>−1</sup>). Entries in color are where MSSP departs from μP. Under Muon, each update is scaled by (fan-out/fan-in)<sup>1/2</sup> and the base learning rate stays fixed across widths. ε drops out, and the initialization, tying and block rules are the same as for AdamW. SGD learning rates are given for the three canonical paths only (–). <sup>∗</sup>With tied experts and a router at zero, deterministic top-<i>K</i> selection sends every token to the same experts, which then receive identical gradients and never separate. Stochastic routing breaks the tie. We recommend Gumbel sampling of the active experts <a class="cite" href="#ref-gumbel">[6]</a>, which is uniform at zero initialization and learns the router smoothly instead of through sharp routing flips. Random top-<i>K</i> selection also works, but neither is the default in common MoE code. <sup>†</sup>On normalized scores, as in DeepSeek-V3 (<a href="#lb">load-balancing section</a>). The full table, including embeddings, normalization and the unembedding, and the Muon coordinate checks are in Appendix&nbsp;B of the paper.</p>
 
-<p>One could expect that sharing initial weights may harm specialization. But top-<i>K</i> selection sends different tokens to different experts, so the experts see different data and separate during training. After only about 600 steps, the expert diversity under MSSP is actually larger than under independent initialization (μP), and the gap grows with width (Figure&nbsp;7).</p>
+<p>On a general path, the experts share their initial weights within <i>G</i>&nbsp;≍&nbsp;<i>N</i>/<i>N<sub>e</sub></i> groups and are independent across groups. MSSP exists whenever the active expert width <i>K N<sub>e</sub></i> grows at least as fast as <i>N</i>, which includes fixed <i>K</i> with <i>N<sub>e</sub></i>&nbsp;≍&nbsp;<i>N</i>. If <i>K N<sub>e</sub></i> grows slower, as for fixed <i>K</i> and fixed <i>N<sub>e</sub></i>, no parameterization in our class is maximally scale stable.</p>
+
+<p>One could expect that sharing initial weights may harm specialization. But top-<i>K</i> selection sends different tokens to different experts, so the experts see different data and separate during training. After only about 600 steps, the expert diversity under MSSP is actually larger than under independent initialization (μP), and the gap grows with width (Figure&nbsp;6).</p>
 
 <figure class="figure figure--wide" id="divfig">
   <div class="figure__frame int">
@@ -618,7 +474,7 @@
       <figure><span class="sub">Two experts of a layer</span><svg class="compass" id="div-comp" viewBox="-100 -100 200 200" role="img" aria-label="Two expert output directions under μP and MSSP, with their cosine distances"></svg></figure>
     </div>
   </div>
-  <figcaption><strong>Figure 7. MSSP outperforms μP in terms of expert diversity after only 600 update steps.</strong> Expert diversity in Regime III over the first 2000 steps, μP (independent initialization) against MSSP (tied initialization), QB, 2.5B-token runs, mean over MoE layers. Left: mean pairwise cosine distance of the expert outputs, logged every 20 steps. The area between the curves is red where μP is more diverse and green where MSSP is. Drag the slider, or click the plot. Right: two experts drawn as arrows at the angle whose cosine distance equals the measured one, pointing the same way at distance 0 and orthogonal at distance 1, μP in navy and MSSP in coral on top. Tied experts are identical by construction (distance 0), and independent experts are approximately orthogonal, with a distance of 1.000 ± 0.001 at every width. Within the first 20 steps the μP experts become much more similar, down to 0.15 to 0.22, before they separate again.</figcaption>
+  <figcaption><strong>Figure 6. MSSP outperforms μP in terms of expert diversity after only 600 update steps.</strong> Expert diversity with many large experts over the first 2000 steps, μP (independent initialization) against MSSP (tied initialization), QB, 2.5B-token runs, mean over MoE layers. Left: mean pairwise cosine distance of the expert outputs, logged every 20 steps. The area between the curves is red where μP is more diverse and green where MSSP is. Drag the slider, or click the plot. Right: two experts drawn as arrows at the angle whose cosine distance equals the measured one, pointing the same way at distance 0 and orthogonal at distance 1, μP in navy and MSSP in coral on top. Tied experts are identical by construction (distance 0), and independent experts are approximately orthogonal, with a distance of 1.000 ± 0.001 at every width. Within the first 20 steps the μP experts become much more similar, down to 0.15 to 0.22, before they separate again.</figcaption>
 </figure>
 
 
@@ -627,20 +483,20 @@
 <p>In dense networks the gradient entries of hidden weights typically scale as <i>N</i><sup>−1</sup>. In MoEs the expert gradients vanish more aggressively, as <i>N</i><sup>−2</sup>. Keeping the expert updates alive at large width then requires high precision and a layerwise ε.</p>
 
 <figure class="figure">
-  <div class="figure__frame clear"><img src="assets/projects/2026_scaling-moe/blog/practitioner/gradnorm-mssp-regime2-vs-3.png" alt="Width exponents of the gradient RMS of the input, router, expert in, expert out and output weights over 1000 steps under MSSP, MLP MoE trained with Adam, Regime II and Regime III. Output near 0 and input and router near minus 1 in both. Expert out near minus 2 in both. Expert in near minus 1 in Regime II and near minus 2 in Regime III."></div>
-  <figcaption><strong>Figure 8. Gradient entries decay even faster in MoEs than in dense Transformers.</strong> Width exponents of the gradient RMS per layer over training under MSSP, MLP MoEs trained with Adam, widths 256 to 2048, 4 seeds. Left: Regime II, where the number of experts grows at a fixed expert width. Right: Regime III, where the expert width grows as well. The output layer's gradient is width-independent and the input and router gradients decay as <i>N</i><sup>−1</sup>, as in a dense network. The expert output weights decay as <i>N</i><sup>−2</sup> in both regimes. The expert input weights decay as <i>N</i><sup>−1</sup> in Regime II and as <i>N</i><sup>−2</sup> in Regime III, matching the ε rules in the table.</figcaption>
+  <div class="figure__frame clear"><img src="assets/projects/2026_scaling-moe/blog/practitioner/gradnorm-mssp-regime2-vs-3.png" alt="Width exponents of the gradient RMS of the input, router, expert in, expert out and output weights over 1000 steps under MSSP, MLP MoE trained with Adam, many fine-grained and many large experts. Output near 0 and input and router near minus 1 in both. Expert out near minus 2 in both. Expert in near minus 1 with many fine-grained experts and near minus 2 with many large experts."></div>
+  <figcaption><strong>Figure 7. Gradient entries decay even faster in MoEs than in dense Transformers.</strong> Width exponents of the gradient RMS per layer over training under MSSP, MLP MoEs trained with Adam, widths 256 to 2048, 4 seeds. Left: many fine-grained experts, where the number of experts grows at a fixed expert width. Right: many large experts, where the expert width grows as well. The output layer's gradient is width-independent and the input and router gradients decay as <i>N</i><sup>−1</sup>, as in a dense network. The expert output weights decay as <i>N</i><sup>−2</sup> on both paths. The expert input weights decay as <i>N</i><sup>−1</sup> with many fine-grained experts and as <i>N</i><sup>−2</sup> with many large experts, matching the ε rules in the table.</figcaption>
 </figure>
 
-<p>Adam divides each gradient entry by its running RMS plus ε. As long as ε is small compared to the gradient, it does nothing. Once the gradient falls below ε, the update shrinks with it and the layer stops learning. A global ε&nbsp;=&nbsp;10<sup>−8</sup> is the default almost everywhere.</p>
+<p>Adam divides each gradient entry by its running RMS plus ε. Once the gradient falls below ε, the update shrinks and the layer stops learning. A global ε&nbsp;=&nbsp;10<sup>−8</sup> is the default almost everywhere.</p>
 
-<p>In MoEs the gradients of different tensors decay at very different rates. We measured the gradient RMS of every tensor of a Regime III Transformer at widths 256 to 2048 and fit its width exponent. Attention and router gradients decay as <i>N</i><sup>−0.8</sup> to <i>N</i><sup>−1.1</sup>. The expert input and output weights decay as <i>N</i><sup>−1.8</sup> to <i>N</i><sup>−1.95</sup>, close to the predicted <i>N</i><sup>−2</sup>, because each expert sees only a fraction <i>K</i>/<i>M</i> of the tokens, each with weight 1/<i>K</i>. Adam normalizes this factor 1/<i>M</i> away from the update, so it changes ε, not the learning rate. Extrapolated, the expert output gradients reach 10<sup>−8</sup> at a width of about 4600 under both μP and MSSP, and in the earliest layer already at about 3800. Gradients shrink further over training, so in a long run the crossing comes at even smaller width (Figure&nbsp;9).</p>
+<p>In MoEs the gradients of different tensors decay at very different rates. We measured the gradient RMS of every tensor of a Transformer MoE with many large experts at widths 256 to 2048 and fit its width exponent. Attention and router gradients decay as <i>N</i><sup>−0.8</sup> to <i>N</i><sup>−1.1</sup>. The expert input and output weights decay as <i>N</i><sup>−1.8</sup> to <i>N</i><sup>−1.95</sup>, close to the predicted <i>N</i><sup>−2</sup>, because each expert sees only a fraction <i>K</i>/<i>M</i> of the tokens, each with weight 1/<i>K</i>. Adam normalizes this factor 1/<i>M</i> away from the update, so it changes ε, not the learning rate. Extrapolated, the expert output gradients reach 10<sup>−8</sup> at a width of about 4600, and in the earliest layer already at about 3800. Gradients shrink further over training, so in a long run the crossing comes at even smaller width (Figure&nbsp;8).</p>
 
-<details class="more"><summary>Details of the fit</summary><p>These fits average steps 91 to 100. Earlier in the warmup the crossing comes sooner. Averaged over steps 11 to 30, the expert output gradients under MSSP cross 10<sup>−8</sup> at a width of about 1400, under μP at about 2700. Figure&nbsp;9 shows where the crossing lies for other values of ε and other steps.</p></details>
+<details class="more"><summary>Details of the fit</summary><p>These fits average steps 91 to 100. Earlier in the warmup the crossing comes sooner. Averaged over steps 11 to 30, the expert output gradients cross 10<sup>−8</sup> at a width of about 1400. Figure&nbsp;8 shows where the crossing lies for other values of ε and other steps.</p></details>
 
 <figure class="figure figure--wide" id="epscalc">
   <div class="figure__frame int">
     <div class="ctrls">
-      <label><span class="lbl">Parameterization</span><span class="seg" role="group" aria-label="Parameterization"><button type="button" data-v="mup" aria-pressed="false">μP</button><button type="button" data-v="mssp" aria-pressed="true">MSSP</button></span></label>
+      <label style="display:none"><span class="lbl">Parameterization</span><span class="seg" role="group" aria-label="Parameterization"><button type="button" data-v="mup" aria-pressed="false">μP</button><button type="button" data-v="mssp" aria-pressed="true">MSSP</button></span></label>
       <label><span class="lbl">Global ε</span><select id="eps-eps"><option value="1e-8" selected>10⁻⁸</option><option value="1e-10">10⁻¹⁰</option><option value="1e-12">10⁻¹²</option><option value="1e-15">10⁻¹⁵</option></select></label>
       <label><span class="lbl">Steps</span><input id="eps-step" type="range" min="1" max="10" step="1" value="10" aria-describedby="eps-stepval"><span class="val" id="eps-stepval">91–100</span></label>
     </div>
@@ -648,20 +504,20 @@
     <p class="readout" id="eps-readout"></p>
     <table class="xtbl" id="eps-table"><thead><tr><th>Tensor</th><th>Width exponent</th><th>Gradient RMS at <i>N</i>&nbsp;=&nbsp;2048</th><th>Ratio to ε at <i>N</i>&nbsp;=&nbsp;2048</th><th>Crosses ε at width</th></tr></thead><tbody></tbody></table>
   </div>
-  <figcaption><strong>Figure 9. Without layerwise Adam ε, updates in expert layers vanish at frontier scale.</strong> When does a global ε stop expert learning? Gradient RMS per tensor type of a Regime III Transformer MoE (8 layers, QB, 4 seeds), geometric mean over layers, averaged over a window of 10 steps that you choose, fitted over widths 256 to 2048 (solid) and extrapolated (dashed), against a global Adam ε (gray). All 100 steps lie inside the learning-rate warmup. Crossing widths in the table are for the layer mean and, in parentheses, the earliest layer. The extrapolation assumes the power law keeps holding. Hover the chart to read off the gradients at any width. Under MSSP's layerwise ε, each tensor's ε scales like its gradient and the crossing never comes.</figcaption>
+  <figcaption><strong>Figure 8. Without layerwise Adam ε, updates in expert layers vanish at frontier scale.</strong> When does a global ε stop expert learning? Gradient RMS per tensor type of a Transformer MoE with many large experts (8 layers, QB, 4 seeds), geometric mean over layers, averaged over a window of 10 steps that you choose, fitted over widths 256 to 2048 (solid) and extrapolated (dashed), against a global Adam ε (gray). All 100 steps lie inside the learning-rate warmup. Crossing widths in the table are for the layer mean and, in parentheses, the earliest layer. The extrapolation assumes the power law keeps holding. Hover the chart to read off the gradients at any width. Under MSSP's layerwise ε, each tensor's ε scales like its gradient, so that the relative scale of gradients and ε remains scale-stable, and consequently the layerwise update size too.</figcaption>
 </figure>
 
-<p>From Figure&nbsp;9 it might look tempting to simply use a tiny global ε such as 10<sup>−14</sup>. But the gradient entries shrink considerably over the course of training. Hence (a) the critical width is likely much smaller than Figure&nbsp;9 suggests after 100 steps, and (b) the relative effect of ε on the update size still depends on the width, so it induces width-dependent training dynamics at sufficient scale.</p>
+<p>From Figure&nbsp;8 it might look tempting to simply use a tiny global ε such as 10<sup>−14</sup>. But the gradient entries shrink considerably over the course of training. Hence (a) the critical width is likely much smaller than Figure&nbsp;8 suggests after 100 steps, and (b) the relative effect of ε on the update size still depends on the width, so it induces width-dependent training dynamics at sufficient scale.</p>
 
-<p>The fix is to scale ε with the gradient scale of each tensor, as in the table above. The ε of the expert weights then carries the factor <i>M</i><sup>−1</sup> that the gradients carry. Simulating a larger model by raising ε to 10<sup>−5</sup> in an MLP MoE shows what happens otherwise. With a global ε, the width exponents of the expert updates become time-dependent, and feature and router learning shrink with width. With the layerwise ε, the exponents stay clean. Numerically more stable than shrinking ε is to scale the other terms instead, Adam's moments <i>m</i> and <i>v</i> (equivalently the gradients that enter them), and to keep ε constant. Very small ε values can underflow in low precision.</p>
+<p>The fix is to scale ε with the gradient scale of each tensor, as in the table above. The ε of the expert weights then carries the factor <i>M</i><sup>−1</sup> that the gradients carry. Numerically more stable than shrinking ε is to scale the other terms instead, Adam's moments <i>m</i> and <i>v</i> (equivalently the gradients that enter them), and to keep ε constant. Very small ε values can underflow in low precision.</p>
 
 <h2 id="lb">Load balancing</h2>
 
-<p>In our experiments, we compared three different load balancing strategies: 1) the Switch-style auxiliary loss <a class="cite" href="#ref-switch">[5]</a> applied directly to unnormalized sigmoid scores, 2) the same loss applied to normalized scores, as in DeepSeek-V3 <a class="cite" href="#ref-dsv3">[7]</a>, and 3) QB expert biases <a class="cite" href="#ref-qb">[8]</a>. While QB outperforms the auxiliary loss on unnormalized scores, with a gap that grows with width, in line with existing literature <a class="cite" href="#ref-lossfree">[9]</a>, the auxiliary loss on normalized scores matches the validation loss of QB at every width (Figure&nbsp;10).</p>
+<p>In our experiments, we compared three different load balancing strategies: 1) the Switch-style auxiliary loss <a class="cite" href="#ref-switch">[5]</a> applied directly to unnormalized sigmoid scores, 2) the same loss applied to normalized scores, as in DeepSeek-V3 <a class="cite" href="#ref-dsv3">[7]</a>, and 3) QB expert biases <a class="cite" href="#ref-qb">[8]</a>. While QB outperforms the auxiliary loss on unnormalized scores, with a gap that grows with width, in line with existing literature <a class="cite" href="#ref-lossfree">[9]</a>, the auxiliary loss on normalized scores matches the validation loss of QB at every width (Figure&nbsp;9).</p>
 
 <figure class="figure">
-  <div class="figure__frame"><img src="assets/projects/2026_scaling-moe/blog/practitioner/lr-sweep-mssp-regime3.png" alt="Validation loss after 2.5B tokens against the learning rate from about 0.0027 to 0.022 for MSSP in Regime III under QB, widths 256 to 2048, with stars at the optimum. Dotted lines mark the best loss with the unnormalized auxiliary loss, well above QB at large width. Dashed lines mark the normalized auxiliary loss, on top of QB."></div>
-  <figcaption><strong>Figure 10. The auxiliary loss on normalized scores and QB expert biases perform on par.</strong> Learning-rate sweep after 2.5B tokens under QB, MSSP in Regime III, widths 256 to 2048 (darker is wider), stars at the optimum. Horizontal lines mark the best loss over the learning rate with an auxiliary loss instead of QB, on unnormalized (dotted) and normalized (dashed) sigmoid scores. The layerwise multipliers were tuned under the unnormalized auxiliary loss, and only the global learning rate was retuned for QB.</figcaption>
+  <div class="figure__frame"><img src="assets/projects/2026_scaling-moe/blog/practitioner/lr-sweep-mssp-regime3.png" alt="Validation loss after 2.5B tokens against the learning rate from about 0.0027 to 0.022 for MSSP with many large experts under QB, widths 256 to 2048, with stars at the optimum. Dotted lines mark the best loss with the unnormalized auxiliary loss, well above QB at large width. Dashed lines mark the normalized auxiliary loss, on top of QB."></div>
+  <figcaption><strong>Figure 9. The auxiliary loss on normalized scores and QB expert biases perform on par.</strong> Learning-rate sweep after 2.5B tokens under QB, MSSP with many large experts, widths 256 to 2048 (darker is wider), stars at the optimum. Horizontal lines mark the best loss over the learning rate with an auxiliary loss instead of QB, on unnormalized (dotted) and normalized (dashed) sigmoid scores. The per-class multipliers were tuned under the unnormalized auxiliary loss, and only the global learning rate was retuned for QB.</figcaption>
 </figure>
 
 <p>The underlying mechanism is rather simple. While top-<i>K</i> selection is invariant to a downward shift in all router logits, it decreases every sigmoid score. The auxiliary loss on unnormalized scores therefore has a degenerate direction, along which it decreases without any change in the balance, and as a consequence, it drives the router logits down over the course of training, even when the load is perfectly balanced. Normalizing the scores, which then sum to one for every token, removes this degeneracy.</p>
@@ -672,7 +528,7 @@
   <div class="erow"><span class="lab">Normalized</span><span class="eq"><i>P′<sub>i</sub></i> = mean of σ(<i>z<sub>i</sub></i>) / Σ<sub><i>j</i></sub> σ(<i>z<sub>j</sub></i>),&nbsp;&nbsp; Σ<sub><i>i</i></sub> <i>P′<sub>i</sub></i> = 1,&nbsp;&nbsp; so at balance ℒ<sub>bal</sub> = λ for any logits</span></div>
 </div>
 
-<p>Figure&nbsp;11 shows this drift. Scaling the weight of the unnormalized loss by <i>K</i><sup>−1</sup> removes its width dependence, but not the drift. The normalization enters only the loss, and the gates in the forward pass stay as they are. Average the per-layer auxiliary and z-losses over the layers, or they grow with depth and dominate the cross-entropy.</p>
+<p>Figure&nbsp;10 shows this drift. Scaling the weight of the unnormalized loss by <i>K</i><sup>−1</sup> removes its width dependence, but not the drift. The normalization enters only the loss, and the gates in the forward pass stay as they are. Average the per-layer auxiliary and z-losses over the layers, or they grow with depth and eventually dominate the cross-entropy loss at large scale.</p>
 
 <figure class="figure figure--wide" id="histfig">
   <div class="figure__frame">
@@ -682,7 +538,7 @@
     </div>
     <img id="hist-img" data-base="assets/projects/2026_scaling-moe/blog/practitioner/router-hist-lb-4way-step" src="assets/projects/2026_scaling-moe/blog/practitioner/router-hist-lb-4way-step100.png" alt="Histograms of the router logits of the first MoE layer, before and after the sigmoid, for widths 256 to 2048, in four columns, at the step chosen with the slider. At step 10 all four columns are centered near zero. By step 100, under the auxiliary loss on unnormalized sigmoid scores the logits sit between minus 5 and minus 7, further left for wider models, under the K-inverse-scaled loss all widths sit around minus 6, and under the normalized loss and QB the logits stay centered near zero for all widths.">
   </div>
-  <figcaption><strong>Figure 11. On unnormalized scores, the auxiliary loss drives the router logits down.</strong> Router logits before (top) and after (bottom) the sigmoid over the first 100 steps, logged every 10 steps. First MoE layer of an 8-layer Transformer MoE, MSSP in Regime II, widths 256 to 2048 (darker is wider). The axes of each panel are fixed over the steps. From left: auxiliary loss on unnormalized sigmoid scores, the same with a <i>K</i><sup>−1</sup>-scaled weight, the auxiliary loss on normalized scores, and QB expert biases.</figcaption>
+  <figcaption><strong>Figure 10. On unnormalized scores, the auxiliary loss drives the router logits down.</strong> Router logits before (top) and after (bottom) the sigmoid over the first 100 steps, logged every 10 steps. First MoE layer of an 8-layer Transformer MoE, MSSP with many fine-grained experts, widths 256 to 2048 (darker is wider). The axes of each panel are fixed over the steps. From left: auxiliary loss on unnormalized sigmoid scores, the same with a <i>K</i><sup>−1</sup>-scaled weight, the auxiliary loss on normalized scores, and QB expert biases.</figcaption>
 </figure>
 
 <p>This suggests that the gap reported by Wang et al. <a class="cite" href="#ref-lossfree">[9]</a> may, at least in part, be attributed to the unnormalized baseline rather than to the balancing mechanism itself.</p>
@@ -693,22 +549,30 @@
 
 <h2 id="multipliers">Tuning multipliers per tensor class at small width improves performance and transfer</h2>
 
-<p>The scaling rules fix how each hyperparameter changes with the width, but not its constant. These constants are the layerwise multipliers, tuned once at the base width and then carried along unchanged. They decide whether the predicted dynamics show up at all.</p>
+<p>The scaling rules fix how each hyperparameter changes with the width, but not its constant. These constants are the multipliers per tensor class, one for each type of weight such as the embedding, router, expert in and expert out, tuned once at the base width and then carried along unchanged. In principle, one could tune every tensor’s multiplier separately, but in practice a few seem to suffice. Blake et al. discuss which ones are typically tuned in the literature <a class="cite" href="#ref-umup">[10]</a>. Sufficient tuning at base size is necessary for optimal performance. It also matters for judging transfer. Each width has its own loss surface over the hyperparameters, with a lower optimum at larger width. If some multipliers stay untuned, a learning-rate sweep is a slice through these surfaces away from their joint optimum, and its best learning rate can appear to shift with width although the optimum itself transfers (Figure&nbsp;11, a sketch, not measured data).</p>
 
-<p>The reason is that the natural scales of MoE layers are far apart. In Regimes II and III the gradient entries of the expert output weights decay as <i>N</i><sup>−2</sup>, while most other layers decay as <i>N</i><sup>−1</sup>. In our MLP MoEs, optimal multipliers sat as far as 10<sup>6</sup> from one. With all multipliers at one, MSSP still has the correct width exponents, but the MoE output is made of different terms than in the tuned model (Figure&nbsp;13).</p>
+<figure class="figure figure--wide" id="slicefig">
+  <div class="figure__frame int">
+    <div class="ctrls"><label><span class="lbl">Multiplier</span><input id="slice-m" type="range" min="-20" max="20" step="1" value="14" aria-describedby="slice-mval"><span class="val" id="slice-mval"></span></label></div>
+    <div class="chart"><svg id="slice-svg" viewBox="0 0 900 360" role="img" aria-label="Sketch with two panels. Left, loss contours over log learning rate and log multiplier for four widths with a common optimum and different tilts, cut by a learning-rate sweep at the chosen multiplier. Right, the loss along that sweep for each width, with each width's best learning rate marked."></svg></div>
+  </div>
+  <figcaption><strong>Figure 11. An untuned multiplier can make a transferring optimum appear to shift.</strong> A sketch, not measured data. Left: for four widths (darker is wider), the contour where the loss reaches the same value, over the log learning rate and the log of one multiplier. Wider models are better everywhere, so their contours enclose those of narrower ones, and all share the optimum (star). The loss surfaces are skewed. The coral line is a learning-rate sweep at a fixed multiplier, and the dots mark each width’s best learning rate on it. Right: the loss along that sweep. At the tuned multiplier it is a symmetric parabola in the log learning rate with the same minimum position for every width. Away from it the profile skews differently per width, and the best learning rates drift. Move the slider to change the multiplier.</figcaption>
+</figure>
 
-<p>For Transformer MoEs, we tuned the learning-rate multipliers once in Regime III at <i>N</i>&nbsp;=&nbsp;256 with round-robin coordinate descent (Figure&nbsp;12). The tuned values are far from uniform. The expert-out learning-rate multiplier ended at 128 in Regime III and, after a later retune in Regime II, at 8192 there.</p>
+<p>The reason is that the natural scales of MoE layers are far apart. With many fine-grained or many large experts, the gradient entries of the expert output weights decay as <i>N</i><sup>−2</sup>, while most other layers decay as <i>N</i><sup>−1</sup>. In our MLP MoEs, optimal multipliers sat as far as 10<sup>6</sup> from one. With all multipliers at one, MSSP still has the correct width exponents, but the MoE output is made of different terms than in the tuned model (Figure&nbsp;13).</p>
 
-<details class="more"><summary>How we tuned</summary><p>For Transformer MoEs, an exhaustive grid was too expensive, so we tuned the learning-rate multipliers in Regime III at <i>N</i>&nbsp;=&nbsp;256 and 1B tokens with round-robin coordinate descent, starting from learning-rate multipliers between 2 and 64. Each round sweeps one multiplier over factors 2<sup>−4</sup> to 2<sup>4</sup> with one seed, checks the best factor with three more seeds, and keeps it only if the four-seed mean improves. After the one-dimensional rounds converge, we sweep coupled pairs jointly (embedding and unembedding, expert in and expert out, and the learning rate and initialization of each weight type). The rounds also covered the initialization multiplier of every weight type, but none improved the loss on its own, and the one joint gain in the expert-out initialization was not carried into our final configs. μP and MSSP share the resulting learning-rate multipliers. Only the global initialization multiplier and the attention logit multiplier were tuned separately for each parameterization, by one-dimensional scans over 2<sup>−7</sup> to 2<sup>7</sup> at 2.5B tokens, and the global learning rate last. A random search over the same multipliers at 2.5B tokens improved on all-one multipliers by 0.025 nats in Regime III and 0.045 nats in Regime II, but stayed about 0.03 to 0.04 nats behind round-robin tuning in Regime III. The tuned values are far from uniform. The expert-out learning-rate multiplier ended at 128 in Regime III and, after a later retune in Regime II, at 8192 there.</p></details>
+<p>For Transformer MoEs, we tuned the learning-rate multipliers once with many large experts at <i>N</i>&nbsp;=&nbsp;256 with round-robin coordinate descent (Figure&nbsp;12). The tuned values are far from uniform. The expert-out learning-rate multiplier ended at 128 with many large experts and, after a later retune with many fine-grained experts, at 8192 there.</p>
+
+<details class="more"><summary>How we tuned</summary><p>For Transformer MoEs, an exhaustive grid was too expensive, so we tuned the learning-rate multipliers with many large experts at <i>N</i>&nbsp;=&nbsp;256 and 1B tokens with round-robin coordinate descent, starting from learning-rate multipliers between 2 and 64. Each round sweeps one multiplier over factors 2<sup>−4</sup> to 2<sup>4</sup> with one seed, checks the best factor with three more seeds, and keeps it only if the four-seed mean improves. After the one-dimensional rounds converge, we sweep coupled pairs jointly (embedding and unembedding, expert in and expert out, and the learning rate and initialization of each weight type). The rounds also covered the initialization multiplier of every weight type, but none improved the loss on its own, and the one joint gain in the expert-out initialization was not carried into our final configs. Only the global initialization multiplier and the attention logit multiplier were tuned separately, by one-dimensional scans over 2<sup>−7</sup> to 2<sup>7</sup> at 2.5B tokens, and the global learning rate last. A random search over the same multipliers at 2.5B tokens improved on all-one multipliers by 0.025 nats with many large experts and 0.045 nats with many fine-grained experts, but stayed about 0.03 to 0.04 nats behind round-robin tuning with many large experts. The tuned values are far from uniform. The expert-out learning-rate multiplier ended at 128 with many large experts and, after a later retune with many fine-grained experts, at 8192 there.</p></details>
 
 <figure class="figure" id="tunefig">
   <div class="figure__frame int">
-    <div class="chart"><svg id="tune-svg" viewBox="0 0 640 300" role="img" aria-label="Four-seed validation loss after each accepted round of the round-robin tuning in Regime III, falling from 3.496 at the starting multipliers to 3.413"></svg><div class="tip" id="tune-tip"></div></div>
+    <div class="chart"><svg id="tune-svg" viewBox="0 0 640 300" role="img" aria-label="Four-seed validation loss after each accepted round of the round-robin tuning with many large experts, falling from 3.496 at the starting multipliers to 3.413"></svg><div class="tip" id="tune-tip"></div></div>
   </div>
-  <figcaption><strong>Figure 12. Layerwise multiplier tuning at small scale improves performance at all scales.</strong> The round-robin tuning trace for Regime III at <i>N</i>&nbsp;=&nbsp;256 and 1B tokens, auxiliary-loss load balancing. The tuning starts from learning-rate multipliers between 2 and 64, not from all ones. Four-seed mean validation loss of the current best multipliers after each accepted round. Rounds whose best factor did not beat the current four-seed mean are skipped. The labels give the factor each round applied to the current value. Most of the gain comes from the global learning rate and the output learning rate, and the 2-D rounds over coupled pairs add another 0.015. The final learning-rate multipliers are the ones in our configs (expert-out ×128, router ×8, output ×8, input ×16). The per-weight initialization rounds found no improvement, and the expert-out initialization ×4 of the last 2-D round is not in the configs.</figcaption>
+  <figcaption><strong>Figure 12. Per-class multiplier tuning at small scale improves performance at all scales.</strong> The round-robin tuning trace with many large experts at <i>N</i>&nbsp;=&nbsp;256 and 1B tokens, auxiliary-loss load balancing. The tuning starts from learning-rate multipliers between 2 and 64, not from all ones. Four-seed mean validation loss of the current best multipliers after each accepted round. Rounds whose best factor did not beat the current four-seed mean are skipped. The labels give the factor each round applied to the current value. Most of the gain comes from the global learning rate and the output learning rate, and the 2-D rounds over coupled pairs add another 0.015. The final learning-rate multipliers are the ones in our configs (expert-out ×128, router ×8, output ×8, input ×16). The per-weight initialization rounds found no improvement, and the expert-out initialization ×4 of the last 2-D round is not in the configs.</figcaption>
 </figure>
 
-<p>The scaling rules fix how each term of the aggregated MoE output (<a href="#why">Appendix&nbsp;B</a>) scales with width, but not its absolute size. The layerwise multipliers tuned once at base size decide which of these terms dominate at every scale. With all multipliers at one and only the global learning rate tuned, MSSP still has the correct width exponents, but the dynamics are far from those of the tuned model (Figure&nbsp;13). In the first 50 steps the aggregated MoE output is still mostly its initialization, and afterwards it grows 30- to 40-fold as the init-propagating term takes over. With the tuned multipliers, the initialization is a hundred times smaller, the init-propagating term carries about 90% of the output after 50 steps, and the output stays below 0.2 in RMS. In both, the update of the expert output weights acting on the initial features, the effective-init term, stays below 2% of the output.</p>
+<p>Tuning these multipliers changes more than the final loss. It also changes which terms make up the aggregated MoE output (<a href="#why">Appendix&nbsp;B</a>), and thereby the training dynamics (Figure&nbsp;13). With all multipliers at one and only the global learning rate tuned, the output is still mostly its initialization in the first 50 steps, and afterwards it grows 30- to 40-fold as the init-propagating term takes over. With the tuned multipliers, the initialization is a hundred times smaller, the init-propagating term carries about 90% of the output after 50 steps, and the output stays below 0.2 in RMS. In both, the update of the expert output weights acting on the initial features, the effective-init term, stays below 2% of the output.</p>
 
 <figure class="figure figure--wide" id="haggfig">
   <div class="figure__frame int">
@@ -721,7 +585,7 @@
     <div class="aggeq" id="hagg-eq" aria-live="polite"></div>
     <div class="chart"><svg id="hagg-svg" viewBox="0 0 860 250" role="img" aria-label="RMS of the four terms of the aggregated MoE output and of the output itself over training, log scales; click to choose a step"></svg></div>
   </div>
-  <figcaption><strong>Figure 13. Layerwise multipliers change which terms dominate the MoE output.</strong> What the aggregated MoE output is made of, with all multipliers at one or tuned. MSSP in Regime II, MLP MoE trained with SGD, zero-initialized last layer, mean over 4 seeds, widths 128 to 2048. Top: <i>h</i><sup>agg</sup> and its four terms, each with its RMS and its share of the RMS of <i>h</i><sup>agg</sup> (darker is larger, the output itself is 100%). The init-propagating and effective-propagating terms partly cancel later in training, so their shares can exceed 100%. Effective-init and effective-propagating term together form the effective term Δ<i>W<sub>t</sub> h<sub>t</sub></i>. Bottom: the RMS of every term over training at the chosen width. Click the plot or drag the sliders. With all multipliers at one, the initialization carries most of the output for about 50 steps, and then the output grows 30- to 40-fold. With the tuned multipliers, the init-propagating term carries about 90% of the output after 50 steps and the output stays small. The widths barely differ in either case.</figcaption>
+  <figcaption><strong>Figure 13. Per-class multipliers change which terms dominate the MoE output.</strong> What the aggregated MoE output is made of, with all multipliers at one or tuned. MSSP with many fine-grained experts, MLP MoE trained with SGD, zero-initialized last layer, mean over 4 seeds, widths 128 to 2048. Top: <i>h</i><sup>agg</sup> and its four terms, each with its RMS and its share of the RMS of <i>h</i><sup>agg</sup> (darker is larger, the output itself is 100%). The init-propagating and effective-propagating terms partly cancel later in training, so their shares can exceed 100%. Effective-init and effective-propagating term together form the effective term Δ<i>W<sub>t</sub> h<sub>t</sub></i>. Bottom: the RMS of every term over training at the chosen width. Click the plot or drag the sliders. With all multipliers at one, the initialization carries most of the output for about 50 steps, and then the output grows 30- to 40-fold. With the tuned multipliers, the init-propagating term carries about 90% of the output after 50 steps and the output stays small. The widths barely differ in either case.</figcaption>
 </figure>
 
 
@@ -760,7 +624,7 @@
   <figcaption><strong>Figure 14. CLT scaling: sums of independent entries grow as <i>N</i><sup>1/2</sup>.</strong> Central-limit scaling at initialization. Top: the <i>N</i> entries of a unit-RMS input <i>x</i>, two rows of <i>W</i> ~ 𝒩(0, 1), and their products <i>W<sub>ij</sub> x<sub>j</sub></i> (coral positive, navy negative, paler is smaller). Their signs are random, so the products partly cancel. Summed over <i>j</i> they give the two outputs <i>h</i><sub>1</sub> and <i>h</i><sub>2</sub> (bar on the right). Bottom: the same sums drawn head to tail. Gray is the running sum over <i>j</i>, the colored arrow is the total, the dashed circle marks unit RMS. Left: the sum grows as √<i>N</i>, and an arrow that leaves the chart ends in a double chevron. Right: the same terms with <i>W</i> ~ 𝒩(0, 1/<i>N</i>) stay at unit RMS. The RMS below each panel is taken over 32 output coordinates.</figcaption>
 </figure>
 
-<p>The update behaves differently. The gradient of <i>W</i> is the outer product <i>dh x</i><sub>past</sub><sup>⊤</sup> of the gradient <i>dh</i> that reaches the layer's output and the activations <i>x</i><sub>past</sub> that came in, so it has rank one. Adam normalizes it entry by entry, so every entry of Δ<i>W</i> has size about the learning rate η, with a sign that follows <i>dh<sub>i</sub> x</i><sub>past,<i>j</i></sub>. The update then acts on the next input <i>x</i><sub>fwd</sub>. Inputs during training are correlated, so the terms Δ<i>W<sub>ij</sub> x</i><sub>fwd,<i>j</i></sub> mostly share a sign. They add up like a law of large numbers, and Δ<i>W x</i><sub>fwd</sub> grows as <i>N</i> instead of √<i>N</i>. Only a learning rate proportional to 1/<i>N</i> keeps it of order one (Figure&nbsp;15). Hence Adam's learning rate should always scale as 1/fan-in. For Muon, preserving unit RMS norm requires the learning-rate scaling (fan-out/fan-in)<sup>1/2</sup> in spectral layers <a class="cite" href="#ref-lmo">[10]</a>.</p>
+<p>The update behaves differently. The gradient of <i>W</i> is the outer product <i>dh x</i><sub>past</sub><sup>⊤</sup> of the gradient <i>dh</i> that reaches the layer's output and the activations <i>x</i><sub>past</sub> that came in, so it has rank one. Adam normalizes it entry by entry, so every entry of Δ<i>W</i> has size about the learning rate η, with a sign that follows <i>dh<sub>i</sub> x</i><sub>past,<i>j</i></sub>. The update then acts on the next input <i>x</i><sub>fwd</sub>. Inputs during training are correlated, so the terms Δ<i>W<sub>ij</sub> x</i><sub>fwd,<i>j</i></sub> mostly share a sign. They add up like a law of large numbers, and Δ<i>W x</i><sub>fwd</sub> grows as <i>N</i> instead of √<i>N</i>. Only a learning rate proportional to 1/<i>N</i> keeps it of order one (Figure&nbsp;15). Hence Adam's learning rate should always scale as 1/fan-in. For Muon, preserving unit RMS norm requires the learning-rate scaling (fan-out/fan-in)<sup>1/2</sup> in spectral layers <a class="cite" href="#ref-lmo">[11]</a>.</p>
 
 <div class="hwx" role="img" aria-label="Delta h equals Delta W times x forward, where Delta W is the rank-one outer product of dh and x past transposed">
   <svg viewBox="0 0 236 124" aria-hidden="true">
@@ -796,7 +660,7 @@
 
 <p>Weight decay should not change with width either. AdamW decouples the weight decay from the gradient update, which is the right way to decay weights under Adam (see <a href="https://fabian-sp.github.io/posts/2024/02/decoupling/" target="_blank" rel="noopener">this clear explanation</a>). But PyTorch's implementation of AdamW multiplies the decay by the learning rate, <i>W</i> ← <i>W</i> − η λ <i>W</i>. Under μP the learning rate shrinks with model size as 1/fan-in, and the effective weight decay ηλ shrinks with it. To keep the decay width-independent, divide each group's weight decay by its learning-rate multiplier. Dividing also by the peak learning rate keeps the decay fixed when the learning rate is retuned.</p>
 
-<p>Muon replaces each matrix update by its orthogonalized momentum, which fixes the update's spectral norm instead of its entries. We follow NVIDIA's Emerging-Optimizers implementation exactly <a class="cite" href="#ref-muon">[11]</a> and scale every update by (fan-out/fan-in)<sup>1/2</sup>, which keeps it stable in the RMS-to-RMS operator norm. Attention blocks are square and get 1. Muon normalizes the gradient magnitude away, so no ε correction is needed. In an MoE, orthogonalize each expert as its own matrix. Orthogonalizing the stacked expert tensor couples the experts and, after tied initialization, shrinks each expert's update by about <i>M</i><sup>−1/2</sup>. Embeddings, the unembedding and normalization gains keep AdamW.</p>
+<p>Muon replaces each matrix update by its orthogonalized momentum, which fixes the update's spectral norm instead of its entries. We follow NVIDIA's Emerging-Optimizers implementation exactly <a class="cite" href="#ref-muon">[12]</a>, with the non-default setting <code>scale_mode="unit_rms_norm"</code>, which scales every update by (fan-out/fan-in)<sup>1/2</sup>, which keeps it stable in the RMS-to-RMS operator norm. Attention blocks are square and get 1. Muon normalizes the gradient magnitude away, so no ε correction is needed. In an MoE, orthogonalize each expert as its own matrix. Orthogonalizing the stacked expert tensor couples the experts and, after tied initialization, shrinks each expert's update by about <i>M</i><sup>−1/2</sup>. Embeddings, the unembedding and normalization gains keep AdamW.</p>
 
 <h2 id="why">Appendix B: Why <span class="nt">μ</span>P is not fully scale-stable in MoEs</h2>
 
@@ -827,7 +691,7 @@
   <div class="erow"><span class="lab">Terms</span><span class="eq"><span class="c-ini">initialization</span> + <span class="c-prop">init-propagating</span> + <span class="c-eff">effective-init</span> + <span class="c-effp">effective-propagating</span></span></div>
 </div>
 
-<p>The routing weights φ<sub><i>i</i></sub> are scalars, and every <i>h</i><sub><i>i</i></sub><sup>out</sup> is a vector that comes from its own path through the network, an expert with its own learnable weights <i>W<sub>i</sub></i> on top of its own hidden features <i>h<sub>i</sub></i>. Take Regime III, where the number of experts, the number of active experts and the expert width all grow with the width, and let the routing weights of the <i>K</i> active experts sum to one. Under μP the experts are initialized independently, so their initialization and init-propagating terms point in unrelated directions and cancel in the aggregate, while the effective terms of all experts follow the same gradient and add up coherently. After aggregation the terms are unbalanced. MSSP resolves this in Regime III by sharing the initialization. All experts start from the same weights, so their initialization and init-propagating terms point the same way and add up coherently, like the effective terms (Figure&nbsp;16).</p>
+<p>The routing weights φ<sub><i>i</i></sub> are scalars, and every <i>h</i><sub><i>i</i></sub><sup>out</sup> is a vector that comes from its own path through the network, an expert with its own learnable weights <i>W<sub>i</sub></i> on top of its own hidden features <i>h<sub>i</sub></i>. Take many large experts, where the number of experts, the number of active experts and the expert width all grow with the width, and let the routing weights of the <i>K</i> active experts sum to one. Under μP the experts are initialized independently, so their initialization and init-propagating terms point in unrelated directions and cancel in the aggregate, while the effective terms of all experts follow the same gradient and add up coherently. After aggregation the terms are unbalanced. MSSP resolves this with many large experts by sharing the initialization. All experts start from the same weights, so their initialization and init-propagating terms point the same way and add up coherently, like the effective terms (Figure&nbsp;16).</p>
 
 <figure class="figure figure--wide" id="whyfig">
   <div class="figure__frame int">
@@ -840,12 +704,12 @@
     <div class="whyrow" data-p="mup"><span class="whylab"><span class="nt">μ</span>P</span><div class="whygrp" data-g="pre"></div><div class="whygrp" data-g="post"></div></div>
     <div class="whyrow" data-p="mssp"><span class="whylab">MSSP</span><div class="whygrp" data-g="pre"></div><div class="whygrp" data-g="post"></div></div>
   </div>
-  <figcaption><strong>Figure 16. Balanced pre-aggregation terms can become unbalanced post-aggregation.</strong> Why μP is not fully scale stable in MoEs, Regime III with <i>M</i>&nbsp;=&nbsp;<i>N</i>/32 experts of width <i>N</i>/2 and <i>K</i>&nbsp;=&nbsp;<i>M</i>/2 active, as in our runs. Left: the three terms of every active expert's output, one arrow per expert, in two dimensions. Right: the aggregated terms Σ<sub><i>i</i></sub> φ<sub><i>i</i></sub>(·), drawn head to tail, with routing weights between 0.3 and 0.7 normalized to sum to one. The dashed circle marks unit RMS. Independent experts point in random directions, so under μP their initialization and init-propagating terms cancel in the aggregate like the sum in Figure&nbsp;14 and vanish as <i>N</i><sup>−1/2</sup>. The effective terms of all experts follow the same gradient and add up coherently, so they are fine in both. MSSP starts all experts from the same weights, so its initialization and init-propagating terms add up coherently as well. Every term stays order one, before and after aggregation. A picture of the scaling, not measured data.</figcaption>
+  <figcaption><strong>Figure 16. Balanced pre-aggregation terms can become unbalanced post-aggregation.</strong> Why μP is not fully scale stable in MoEs, many large experts with <i>M</i>&nbsp;=&nbsp;<i>N</i>/32 experts of width <i>N</i>/2 and <i>K</i>&nbsp;=&nbsp;<i>M</i>/2 active, as in our runs. Left: the three terms of every active expert's output, one arrow per expert, in two dimensions. Right: the aggregated terms Σ<sub><i>i</i></sub> φ<sub><i>i</i></sub>(·), drawn head to tail, with routing weights between 0.3 and 0.7 normalized to sum to one. The dashed circle marks unit RMS. Independent experts point in random directions, so under μP their initialization and init-propagating terms cancel in the aggregate like the sum in Figure&nbsp;14 and vanish as <i>N</i><sup>−1/2</sup>. The effective terms of all experts follow the same gradient and add up coherently, so they are fine in both. MSSP starts all experts from the same weights, so its initialization and init-propagating terms add up coherently as well. Every term stays order one, before and after aggregation. A picture of the scaling, not measured data.</figcaption>
 </figure>
 
-<p>Tied experts do not stay identical. Top-<i>K</i> selection sends different tokens to different experts, so they separate during training, and after about 600 steps they are more diverse than under μP (Figure&nbsp;7).</p>
+<p>Tied experts do not stay identical. Top-<i>K</i> selection sends different tokens to different experts, so they separate during training, and after about 600 steps they are more diverse than under μP (Figure&nbsp;6).</p>
 
-<p>Regime II keeps the expert width fixed, and there MSSP keeps the experts independent and instead initializes the expert output weights larger by a factor √<i>M</i> ∝ <i>N</i><sup>1/2</sup>. The initialization and init-propagating terms then grow as <i>N</i><sup>1/2</sup> before aggregation and come out of order one after it. On a general path, tie the experts in <i>G</i>&nbsp;≍&nbsp;<i>N</i>/<i>N<sub>e</sub></i> groups, with the same initial weights within a group and independent weights across groups. The growth before aggregation in Regime II never has to materialize. A fused kernel that scales each expert's output by φ<sub><i>i</i></sub>/√<i>M</i> while accumulating computes the aggregate directly. We did not need it up to <i>M</i>&nbsp;=&nbsp;512, and all our runs train stably in BF16 mixed precision, without loss scaling. What matters for training is the effect of each weight's initialization and update on the output. Under μP the initialization and the init-propagating term of the MoE layer vanish with width, so μP induces width-dependent training dynamics in MoEs. MSSP keeps every term of order one and is more scale stable, so we expect better predictability and better hyperparameter transfer under MSSP. The coordinate checks below confirm both (Figure&nbsp;18).</p>
+<p>With many fine-grained experts the expert width stays fixed, and there MSSP keeps the experts independent and instead initializes the expert output weights larger by a factor √<i>M</i> ∝ <i>N</i><sup>1/2</sup>. The initialization and init-propagating terms then grow as <i>N</i><sup>1/2</sup> before aggregation and come out of order one after it. On a general path, tie the experts in <i>G</i>&nbsp;≍&nbsp;<i>N</i>/<i>N<sub>e</sub></i> groups, with the same initial weights within a group and independent weights across groups. The growth before aggregation with many fine-grained experts never has to materialize. A fused kernel that scales each expert's output by φ<sub><i>i</i></sub>/√<i>M</i> while accumulating computes the aggregate directly. We did not need it up to <i>M</i>&nbsp;=&nbsp;512, and all our runs train stably in BF16 mixed precision, without loss scaling. What matters for training is the effect of each weight's initialization and update on the output. Under μP the initialization and the init-propagating term of the MoE layer vanish with width, so μP induces width-dependent training dynamics in MoEs. MSSP keeps every term of order one and is more scale stable, so we expect better predictability and better hyperparameter transfer under MSSP. The coordinate checks below confirm both (Figure&nbsp;18).</p>
 
 <p>It is not just the aggregation. An MoE also has several backward paths, through the experts, through the router and through the dense layers around them, and every term in the forward and the backward pass should contribute in a balanced way (Figure&nbsp;17). The μ-desiderata only ask this of the immediate forward contribution of each trainable weight.</p>
 
@@ -856,24 +720,24 @@
 
 <p>A coordinate check trains a few widths for a few steps and checks that the quantities which should stay order one do. For MoEs, the useful version is finer than the usual check of activation sizes. For every layer we measure two terms separately, the effective update ‖Δ<i>W<sub>t</sub></i>&nbsp;<i>x<sub>t</sub></i>‖ of the layer's own weights and the init-propagating update ‖<i>W</i><sub>0</sub>&nbsp;Δ<i>x<sub>t</sub></i>‖ that reaches it from earlier layers. At every step we fit the width exponent of each term by least squares in log-log space over all widths and seeds. An exponent of zero means the term is order one at every width.</p>
 
-<p>This per-layer check is necessary but not sufficient. In Regime II it passes for μP as well as for MSSP. The failure of μP sits inside the aggregation, so we also decompose the aggregated output of each MoE layer into its initialization, init-propagating, effective-init and effective-propagating terms, as above, and fit a width exponent for each. Under μP in Regime II, the initialization and init-propagating terms vanish as <i>N</i><sup>−1/2</sup>. Under MSSP all terms stay at zero (Figure&nbsp;18, left).</p>
+<p>This per-layer check is necessary but not sufficient. With many fine-grained experts it passes for μP as well as for MSSP. The failure of μP sits inside the aggregation, so we also decompose the aggregated output of each MoE layer into its initialization, init-propagating, effective-init and effective-propagating terms, as above, and fit a width exponent for each. Under μP with many fine-grained experts, the initialization and init-propagating terms vanish as <i>N</i><sup>−1/2</sup>. Under MSSP all terms stay at zero (Figure&nbsp;18, left).</p>
 
 <figure class="figure figure--wide">
   <div class="figure__frame figure__frame--two">
     <figure><span class="sub">Forward, terms of the aggregated output</span><img src="assets/projects/2026_scaling-moe/blog/practitioner/hagg-regime2-layer0.png" alt="Width exponents of the initialization, init-propagating and effective terms of the aggregated MoE output over 100 steps; under μP the initialization and init-propagating terms sit near minus one half, under MSSP all terms stay near zero."></figure>
-    <figure><span class="sub">Backward, terms of the gradient through the experts</span><img src="assets/projects/2026_scaling-moe/blog/practitioner/backward-regime3-adam.png" alt="Width exponents of the four terms of the expert-induced gradient on the residual stream over 1000 steps, MLP MoE in Regime III with Adam. Under μP the initialization and init-propagating terms sit at minus 1.5 and the effective-init and effective-propagating terms near minus 1. Under MSSP the init-propagating and effective-propagating terms sit at minus 1."></figure>
+    <figure><span class="sub">Backward, terms of the gradient through the experts</span><img src="assets/projects/2026_scaling-moe/blog/practitioner/backward-regime3-adam.png" alt="Width exponents of the four terms of the expert-induced gradient on the residual stream over 1000 steps, MLP MoE with many large experts, trained with Adam. Under μP the initialization and init-propagating terms sit at minus 1.5 and the effective-init and effective-propagating terms near minus 1. Under MSSP the init-propagating and effective-propagating terms sit at minus 1."></figure>
   </div>
-  <figcaption><strong>Figure 18. Only MSSP balances all subterms, both forward and backward, and induces fully scale-stable training dynamics.</strong> Coordinate checks, width exponents of each term over training. An exponent of zero means the term is width-independent. Left, forward: Transformer MoEs in Regime II under QB, first MoE layer, widths 256 to 2048, 4 seeds, 100 steps. Under μP the initialization and init-propagating terms of the aggregated output vanish as <i>N</i><sup>−1/2</sup>, under MSSP all terms stay at zero. Right, backward: MLP MoEs in Regime III trained with Adam, widths 256 to 2048, 4 seeds, 1000 steps, the four terms of the gradient that reaches the residual stream through the experts. Gradient entries are expected to scale as <i>N</i><sup>−1</sup>. Under μP the initialization and init-propagating terms decay as <i>N</i><sup>−3/2</sup>, so they vanish relative to the others. Under MSSP every term follows <i>N</i><sup>−1</sup>. Its initialization and effective-init terms are exactly zero, because the last layer starts at zero.</figcaption>
+  <figcaption><strong>Figure 18. Only MSSP balances all subterms, both forward and backward, and induces fully scale-stable training dynamics.</strong> Coordinate checks, width exponents of each term over training. An exponent of zero means the term is width-independent. Left, forward: Transformer MoEs with many fine-grained experts under QB, first MoE layer, widths 256 to 2048, 4 seeds, 100 steps. Under μP the initialization and init-propagating terms of the aggregated output vanish as <i>N</i><sup>−1/2</sup>, under MSSP all terms stay at zero. Right, backward: MLP MoEs with many large experts trained with Adam, widths 256 to 2048, 4 seeds, 1000 steps, the four terms of the gradient that reaches the residual stream through the experts. Gradient entries are expected to scale as <i>N</i><sup>−1</sup>. Under μP the initialization and init-propagating terms decay as <i>N</i><sup>−3/2</sup>, so they vanish relative to the others. Under MSSP every term follows <i>N</i><sup>−1</sup>. Its initialization and effective-init terms are exactly zero, because the last layer starts at zero.</figcaption>
 </figure>
 
 The same decomposition applies to the backward pass, where the gradient that reaches the residual stream through the experts splits into initialization, init-propagating, effective-init and effective-propagating terms. Their scaling can be predicted as well. Gradient entries should scale as <i>N</i><sup>−1</sup>. Under μP the initialization and init-propagating terms decay as <i>N</i><sup>−3/2</sup> instead and vanish relative to the others, while under MSSP every term follows <i>N</i><sup>−1</sup> (Figure&nbsp;18, right). The whole check costs four widths, four seeds and 100 steps, all inside the warmup, and catches a wrong initialization or learning-rate exponent before any sweep is launched.</p>
 
 <ul class="checklist">
-  <li><span class="k">Per layer</span><span>Effective and init-propagating update of every weight. Exponent zero, except the per-expert init-propagating update of the expert output in Regime II under MSSP, which is meant to grow as <i>N</i><sup>1/2</sup> and is averaged out by the aggregation.</span></li>
+  <li><span class="k">Per layer</span><span>Effective and init-propagating update of every weight. Exponent zero, except the per-expert init-propagating update of the expert output with many fine-grained experts under MSSP, which is meant to grow as <i>N</i><sup>1/2</sup> and is averaged out by the aggregation.</span></li>
   <li><span class="k">Aggregation</span><span>Initialization, effective and init-propagating term of <i>h</i><sup>agg</sup>, in the first and last MoE layer. Exponent zero at every step.</span></li>
   <li><span class="k">Backward</span><span>Init-propagating and effective-propagating terms of the gradient into the residual stream. Exponent zero.</span></li>
   <li><span class="k">Gradients</span><span>Gradient RMS per tensor, against the Adam ε of that tensor (<a href="#eps">Adam ε section</a>).</span></li>
-  <li><span class="k">Router</span><span>Histogram of the router logits over steps and widths (Figure&nbsp;11).</span></li>
+  <li><span class="k">Router</span><span>Histogram of the router logits over steps and widths (Figure&nbsp;10).</span></li>
 </ul>
 
 <section class="refs">
@@ -888,6 +752,7 @@ The same decomposition applies to the backward pass, where the gradient that rea
     <li id="ref-dsv3">DeepSeek-AI. DeepSeek-V3 technical report. 2024.</li>
     <li id="ref-qb">J. Su. Travels in MoE 6: promoting load balance via optimal assignment. Blog post, Scientific Spaces (in Chinese), 2026. <a href="https://kexue.fm/archives/11619" target="_blank" rel="noopener">kexue.fm/archives/11619</a>.</li>
     <li id="ref-lossfree">L. Wang, H. Gao, C. Zhao, X. Sun, D. Dai. Auxiliary-loss-free load balancing strategy for mixture-of-experts. arXiv:2408.15664, 2024.</li>
+    <li id="ref-umup">C. Blake, C. Eichenberg, J. Dean, L. Balles, L. Y. Prince, B. Deiseroth, A. F. Cruz-Salinas, C. Luschi, S. Weinbach, D. Orr. u-μP: The unit-scaled maximal update parametrization. ICLR, 2025. arXiv:2407.17465.</li>
     <li id="ref-lmo">T. Pethick et al. Training deep learning models with norm-constrained LMOs. ICML, 2025. arXiv:2502.07529.</li>
     <li id="ref-muon">K. Jordan, Y. Jin, V. Boza, J. You, F. Cesista, L. Newhouse, J. Bernstein. Muon: An optimizer for hidden layers in neural networks. <a href="https://kellerjordan.github.io/posts/muon/" target="_blank" rel="noopener">kellerjordan.github.io/posts/muon</a>, 2024. NVIDIA, Emerging-Optimizers, 2025.</li>
   </ol>
@@ -1145,7 +1010,7 @@ The same decomposition applies to the backward pass, where the gradient that rea
     draw();
   }
 
-  // ---------- Figure 11: router histograms over steps (pre-rendered frames, fixed axes) ----------
+  // ---------- Figure 10: router histograms over steps (pre-rendered frames, fixed axes) ----------
   {
     const img = document.getElementById("hist-img"), inp = document.getElementById("hist-step"), out = document.getElementById("hist-stepval"), play = document.getElementById("hist-play");
     const src = s => img.dataset.base + String(s).padStart(3, "0") + ".png";
@@ -1163,7 +1028,7 @@ The same decomposition applies to the backward pass, where the gradient that rea
     });
   }
 
-  // ---------- Figure 9: when does a global eps stop expert learning ----------
+  // ---------- Figure 8: when does a global eps stop expert learning ----------
   {
     // per 10-step window (key = last step) and layer: [width exponent, gradient RMS at N = 256], Regime III, QB
     const FITS = DATA.eps;
@@ -1499,7 +1364,7 @@ The same decomposition applies to the backward pass, where the gradient that rea
     }
   }
 
-  // ---------- Figure 7: expert diversity over training ----------
+  // ---------- Figure 6: expert diversity over training ----------
   {
     const DV = DATA.div;
     const plot = document.getElementById("div-plot"), inp = document.getElementById("div-step"), out = document.getElementById("div-stepval"), play = document.getElementById("div-play");
@@ -1589,6 +1454,63 @@ The same decomposition applies to the backward pass, where the gradient that rea
     draw();
   }
 
+
+
+  // ---------- Figure 11: sketch, nested skewed loss surfaces per width sliced at an untuned multiplier (not data) ----------
+  {
+    const svg = document.getElementById("slice-svg"), inp = document.getElementById("slice-m"), out = document.getElementById("slice-mval");
+    const WIDTHS = [256, 512, 1024, 2048], SHADE = ["#A4A7C2", "#7F83A3", "#5D6185", "#3D405B"];
+    // shared optimum at (0, 0); wider is lower and flatter everywhere (nested sublevel sets); the learning-rate profile is a
+    // parabola at the tuned multiplier and skews (and shifts per width) as the multiplier moves away from it
+    const L0 = [3.10, 3.03, 2.98, 2.94], S = [1.0, 0.88, 0.79, 0.72], D = [0.0, 0.22, 0.45, 0.68], KAP = 0.55, a = 1.25, b = 0.95, Kc = 0.11, LEV = 3.24;
+    const phi = (x, lam) => Math.abs(lam) < 1e-6 ? x * x : 2 * (Math.exp(lam * x) - 1 - lam * x) / (lam * lam);
+    const Lf = (k, u, v) => L0[k] + Kc * S[k] * (phi(u - D[k] * v, KAP * v) / (a * a) + v * v / (b * b));
+    const best = (k, m) => D[k] * m;  // phi is minimal at zero
+    const U = 3, V = 2;
+    const L1 = { l: 52, r: 16, t: 16, b: 44, w: 420 }, R1 = { l: 512, r: 16, t: 16, b: 44, w: 900 }, H = 360, Y0 = 2.85, Y1 = 3.75;
+    const lx = u => L1.l + (u + U) / (2 * U) * (L1.w - L1.l - L1.r), ly = v => L1.t + (V - v) / (2 * V) * (H - L1.t - L1.b);
+    const rx = u => R1.l + (u + U) / (2 * U) * (R1.w - R1.l - R1.r), ry = y => R1.t + (Y1 - y) / (Y1 - Y0) * (H - R1.t - R1.b);
+    const star = (x, y, r, fill) => { let d = ""; for (let i = 0; i < 10; i++) { const t = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; d += (i ? "L" : "M") + (x + rr * Math.cos(t)).toFixed(1) + "," + (y + rr * Math.sin(t)).toFixed(1); } el("path", { d: d + "Z", fill, stroke: C.light, "stroke-width": 1.2 }, svg); };
+    // contour at level LEV: along each ray from the optimum, bisect for the crossing
+    const contour = k => { let d = "";
+      for (let j = 0; j <= 160; j++) { const t = 2 * Math.PI * j / 160, cu = Math.cos(t), cv = Math.sin(t);
+        let lo = 0, hi = 6; if (Lf(k, hi * cu, hi * cv) < LEV) lo = hi;
+        for (let it = 0; it < 40 && lo < hi; it++) { const mid = (lo + hi) / 2; if (Lf(k, mid * cu, mid * cv) < LEV) lo = mid; else hi = mid; }
+        const r = (lo + hi) / 2; d += (j ? "L" : "M") + lx(r * cu).toFixed(1) + "," + ly(r * cv).toFixed(1); }
+      return d; };
+    const CONT = WIDTHS.map((w, k) => contour(k));
+    function draw() {
+      const m = +inp.value / 10;
+      out.textContent = m === 0 ? "tuned" : (m > 0 ? "+" : "") + m.toFixed(1);
+      svg.replaceChildren();
+      const clip = "slc" + Math.random().toString(36).slice(2), cp = el("clipPath", { id: clip }, el("defs", {}, svg));
+      el("rect", { x: L1.l, y: L1.t, width: L1.w - L1.l - L1.r, height: H - L1.t - L1.b }, cp);
+      const g = el("g", { "clip-path": `url(#${clip})` }, svg);
+      WIDTHS.forEach((w, k) => el("path", { d: CONT[k], fill: "none", stroke: SHADE[k], "stroke-width": 2.2 }, g));
+      el("line", { x1: L1.l, x2: L1.w - L1.r, y1: ly(m), y2: ly(m), stroke: C.coral, "stroke-width": 2.4 }, g);
+      el("rect", { x: L1.l, y: L1.t, width: L1.w - L1.l - L1.r, height: H - L1.t - L1.b, fill: "none", stroke: C.grid }, svg);
+      star(lx(0), ly(0), 10, C.ink);
+      WIDTHS.forEach((w, k) => el("circle", { cx: lx(best(k, m)), cy: ly(m), r: 5.5, fill: SHADE[k], stroke: C.light, "stroke-width": 1.4 }, svg));
+      txt(svg, { x: (L1.l + L1.w - L1.r) / 2, y: H - 8, "text-anchor": "middle" }, "log learning rate");
+      txt(svg, { x: 16, y: (L1.t + H - L1.b) / 2, "text-anchor": "middle", transform: `rotate(-90 16 ${(L1.t + H - L1.b) / 2})` }, "log multiplier");
+      for (let y = 2.9; y <= 3.71; y += 0.2) { el("line", { x1: R1.l, x2: R1.w - R1.r, y1: ry(y), y2: ry(y), stroke: C.grid }, svg); txt(svg, { x: R1.l - 7, y: ry(y) + 4, "text-anchor": "end" }, y.toFixed(1)); }
+      el("line", { x1: rx(0), x2: rx(0), y1: R1.t, y2: H - R1.b, stroke: C.ink, "stroke-width": 1.2, "stroke-dasharray": "4 4", opacity: 0.6 }, svg);
+      const clip2 = "slr" + Math.random().toString(36).slice(2), cp2 = el("clipPath", { id: clip2 }, el("defs", {}, svg));
+      el("rect", { x: R1.l, y: R1.t, width: R1.w - R1.l - R1.r, height: H - R1.t - R1.b }, cp2);
+      const g2 = el("g", { "clip-path": `url(#${clip2})` }, svg);
+      WIDTHS.forEach((w, k) => {
+        let d = ""; for (let j = 0; j <= 120; j++) { const u = -U + 2 * U * j / 120; d += (j ? "L" : "M") + rx(u).toFixed(1) + "," + ry(Lf(k, u, m)).toFixed(1); }
+        el("path", { d, fill: "none", stroke: SHADE[k], "stroke-width": 2.6, "stroke-linejoin": "round" }, g2);
+      });
+      WIDTHS.forEach((w, k) => { const ub = best(k, m); star(rx(ub), ry(Lf(k, ub, m)), 8, SHADE[k]); });
+      WIDTHS.forEach((w, k) => txt(svg, { x: R1.w - R1.r - 4, y: R1.t + 14 + k * 15, "text-anchor": "end", class: "lab", style: `fill:${SHADE[k]}` }, `N = ${w}`));
+      txt(svg, { x: (R1.l + R1.w - R1.r) / 2, y: H - 8, "text-anchor": "middle" }, "log learning rate");
+      txt(svg, { x: R1.l - 40, y: (R1.t + H - R1.b) / 2, "text-anchor": "middle", transform: `rotate(-90 ${R1.l - 40} ${(R1.t + H - R1.b) / 2})` }, "loss along the sweep");
+      txt(svg, { x: L1.w - L1.r - 6, y: L1.t + 14, "text-anchor": "end" }, "sketch, not measured data");
+    }
+    inp.addEventListener("input", draw);
+    draw();
+  }
 
 })();
 </script>

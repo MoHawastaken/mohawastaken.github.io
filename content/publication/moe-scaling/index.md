@@ -18,6 +18,10 @@ publication: '*Preprint; Oral at [ICML HiLD Workshop 2026](https://sites.google.
 featured: true
 share: false
 
+links:
+- name: Blog
+  url: https://mohawastaken.github.io/blog/moe-practitioner/
+
 url_pdf: 'https://arxiv.org/pdf/2605.14200'
 url_code: 'https://github.com/vankadara-lab/mssp-moe'
 url_dataset: ''
