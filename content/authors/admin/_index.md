@@ -38,7 +38,7 @@ interests:
   - Deep Learning Theory
   - Scaling Theory
   - Statistics
-  - Machine Learning in Climate Science
+  - Time Series Foundation Models
 
 education:
   - area: PhD Theory of Machine Learning
