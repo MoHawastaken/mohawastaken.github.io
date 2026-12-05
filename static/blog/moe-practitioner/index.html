@@ -323,12 +323,12 @@
 </figure>
 
 <ul class="wins">
-  <li><strong>Better models for less compute.</strong> MSSP refines μP and performs at least as well as μP. It changes only the tensorwise initialization and learning rate, and it does not need learning-rate tuning per model size, so it saves compute while improving performance. As soon as the number of experts grows, MSSP improves more and more over standard scaling as the model grows, even though its learning rate is retuned at every width (Figure&nbsp;2). At <i>N</i>&nbsp;=&nbsp;2048 after 10B tokens, standard scaling would need an estimated 1.7× the compute of MSSP to match it with many fine-grained experts and 1.35× with many large experts. In other words, MSSP clearly outperforms standard scaling.</li>
+  <li><strong>Better models for less compute.</strong> MSSP changes only the tensorwise initialization and learning rate, and it does not need learning-rate tuning per model size, so it saves compute while improving performance. As soon as the number of experts grows, MSSP improves more and more over standard scaling as the model grows, even though its learning rate is retuned at every width (Figure&nbsp;2). MSSP refines μP for MoE scaling, and performs as well or better across the board. At <i>N</i>&nbsp;=&nbsp;2048 after 10B tokens, standard scaling would need an estimated 1.7× the compute of MSSP to match its performance with many fine-grained experts and 1.35× with many large experts. In other words, MSSP clearly outperforms standard scaling.</li>
 </ul>
 
 <figure class="figure">
-  <div class="figure__frame clear"><img src="assets/projects/2026_scaling-moe/blog/practitioner/improvement-over-sp-10b-wide.png" alt="Validation loss improvement over standard scaling after 10B tokens against width 256 to 2048, for MSSP with many fine-grained and many large experts. With many fine-grained experts, MSSP rises from 0.02 to 0.06 nats. With many large experts, it rises from 0.016 to 0.029."></div>
-  <figcaption><strong>Figure 2. MSSP improves performance whenever the number of experts grows.</strong> Validation loss improvement over standard scaling after 10B tokens with QB load balancing, one seed, for the scaling paths where the number of experts grows. The learning rate of standard scaling is tuned on a factor-2 grid at every width. MSSP uses one learning rate per path, tuned at <i>N</i>&nbsp;=&nbsp;256 on a grid of comparable resolution (factor 1.67). With many fine-grained experts MSSP improves over standard scaling by 0.06 nats at <i>N</i>&nbsp;=&nbsp;2048, and with many large experts by 0.016 to 0.029 nats.</figcaption>
+  <div class="figure__frame clear"><img src="assets/projects/2026_scaling-moe/blog/practitioner/improvement-over-sp-10b-wide.png" alt="Validation loss improvement over standard scaling after 10B tokens against width 256 to 2048, for μP and MSSP with many fine-grained and many large experts. With many fine-grained experts, μP and MSSP both rise from 0.02 to 0.06 nats. With many large experts, MSSP rises from 0.016 to 0.029 and μP from 0.003 to 0.012."></div>
+  <figcaption><strong>Figure 2. MSSP improves performance whenever the number of experts grows.</strong> Validation loss improvement over standard scaling after 10B tokens with QB load balancing, one seed, for the scaling paths where the number of experts grows. The learning rate of standard scaling is tuned on a factor-2 grid at every width. μP and MSSP use one learning rate per path, tuned at <i>N</i>&nbsp;=&nbsp;256 on a grid of comparable resolution (factor 1.67). With many fine-grained experts both improve over standard scaling by 0.06 nats at <i>N</i>&nbsp;=&nbsp;2048. With many large experts MSSP improves by 0.016 to 0.029 nats and μP by at most 0.012.</figcaption>
 </figure>
 
 <ul class="wins">
@@ -368,10 +368,8 @@
 
 <p class="def">A <strong>scaling path</strong> specifies which of these axes we grow together, and at which relative rates.</p>
 
-<p><a href="#mup">Appendix&nbsp;A</a> gives an intuitive introduction to μP, and <a href="#why">Appendix&nbsp;B</a> explains why MSSP provides a necessary scale-stability correction in MoEs.</p>
-
 <div class="axrow flip">
-<p>We start from three canonical scaling paths, which differ in which dimensions co-scale with the width and which stay fixed, and generalize to arbitrary scaling paths from there (Figure&nbsp;5).</p>
+<p>MoEs can be co-scaled in many different ways. Here are three examples of scaling paths with fixed sparsity (Figure&nbsp;5).</p>
 
 <figure class="pathsfig" id="pathsfig">
   <div class="pfwrap" id="pfwrap"><iframe id="pfif" src="assets/projects/2026_scaling-moe/blog/practitioner/fig/paths.html#auto" title="The MoE block along the three canonical scaling paths" tabindex="-1"></iframe></div>
@@ -416,6 +414,8 @@
 
 <h2 id="rules">MSSP for SGD, AdamW and Muon</h2>
 
+<p><a href="#mup">Appendix&nbsp;A</a> gives an intuitive introduction to μP, and <a href="#why">Appendix&nbsp;B</a> explains why MSSP provides a necessary scale-stability correction in MoEs.</p>
+
 <p>MSSP is a set of scaling rules for the initialization, learning rate and Adam ε of every weight, plus an initialization scheme for the experts. Applied to a model tuned at base width <i>N</i>&nbsp;=&nbsp;256, it keeps the training dynamics comparable as the model grows.</p>
 
 <div class="tblwrap">
@@ -423,44 +423,37 @@
   <thead>
     <tr>
       <th>Weight</th>
-      <th>Few large experts<span class="rg"><i>N</i>, <i>N<sub>e</sub></i> co-scale<br><i>M</i>, <i>K</i> fixed</span></th>
-      <th>Many fine-grained experts<span class="rg"><i>N</i>, <i>M</i>, <i>K</i> co-scale<br><i>N<sub>e</sub></i> fixed</span></th>
-      <th>Many large experts<span class="rg"><i>N</i>, <i>M</i>, <i>K</i>, <i>N<sub>e</sub></i> co-scale</span></th>
       <th>General path<span class="rg"><i>K N<sub>e</sub></i> ∈ Ω(<i>N</i>)</span></th>
     </tr>
   </thead>
   <tbody>
-    <tr class="grp"><td colspan="5">Initialization (standard deviation)</td></tr>
-    <tr><td>Expert groups <i>G</i></td><td><i>M</i></td><td><i>M</i></td><td class="mssp">1</td><td class="mssp"><i>N</i> / <i>N<sub>e</sub></i></td></tr>
-    <tr><td>Router</td><td class="mssp">0<sup>∗</sup></td><td><i>N</i><sup>−1/2</sup></td><td><i>N</i><sup>−1/2</sup></td><td>0<sup>∗</sup> if <i>K</i> = o(<i>N</i>), else <i>N</i><sup>−1/2</sup></td></tr>
-    <tr><td>Expert in</td><td><i>N</i><sup>−1/2</sup></td><td><i>N</i><sup>−1/2</sup></td><td class="mssp"><i>N</i><sup>−1/2</sup>, tied</td><td class="mssp"><i>N</i><sup>−1/2</sup>, tied in groups</td></tr>
-    <tr><td>Expert out</td><td><i>N<sub>e</sub></i><sup>−1/2</sup></td><td class="mssp"><i>M</i><sup>1/2</sup><i>N<sub>e</sub></i><sup>−1/2</sup></td><td class="mssp"><i>N<sub>e</sub></i><sup>−1/2</sup>, tied</td><td class="mssp"><i>N</i><sup>1/2</sup><i>N<sub>e</sub></i><sup>−1</sup>, tied in groups</td></tr>
-    <tr class="grp"><td colspan="5">SGD learning rate</td></tr>
-    <tr><td>Router</td><td><i>N</i><sup>−1</sup></td><td><i>M N</i><sup>−1</sup></td><td>1</td><td>–</td></tr>
-    <tr><td>Expert in</td><td>1</td><td><i>M N</i><sup>−1</sup></td><td><i>M</i></td><td>–</td></tr>
-    <tr><td>Expert out</td><td>1</td><td><i>M N</i></td><td><i>M</i></td><td>–</td></tr>
-    <tr class="grp"><td colspan="5">Adam learning rate</td></tr>
-    <tr><td>Router, expert in, expert out</td><td colspan="4">(fan-in)<sup>−1</sup></td></tr>
-    <tr class="grp"><td colspan="5">Adam <span class="nc">ε</span></td></tr>
-    <tr><td>Router</td><td><i>L</i><sup>−1</sup></td><td><i>M</i><sup>−1</sup><i>L</i><sup>−1</sup></td><td><i>M</i><sup>−1</sup><i>L</i><sup>−1</sup></td><td><i>M</i><sup>−1</sup><i>L</i><sup>−1</sup></td></tr>
-    <tr><td>Expert in</td><td><i>N</i><sup>−1</sup><i>L</i><sup>−1</sup></td><td><i>M</i><sup>−1</sup><i>L</i><sup>−1</sup></td><td><i>N</i><sup>−1</sup><i>M</i><sup>−1</sup><i>L</i><sup>−1</sup></td><td><i>M</i><sup>−1</sup><i>N<sub>e</sub></i><sup>−1</sup><i>L</i><sup>−1</sup></td></tr>
-    <tr><td>Expert out</td><td><i>N</i><sup>−1</sup><i>L</i><sup>−1</sup></td><td><i>N</i><sup>−1</sup><i>M</i><sup>−1</sup><i>L</i><sup>−1</sup></td><td><i>N</i><sup>−1</sup><i>M</i><sup>−1</sup><i>L</i><sup>−1</sup></td><td><i>N</i><sup>−1</sup><i>M</i><sup>−1</sup><i>L</i><sup>−1</sup></td></tr>
-    <tr class="grp"><td colspan="5">Muon learning rate</td></tr>
-    <tr><td>Router, expert in, expert out</td><td colspan="4">(fan-out/fan-in)<sup>1/2</sup></td></tr>
-    <tr class="grp"><td colspan="5">Block</td></tr>
-    <tr><td>Aggregation</td><td colspan="4"><i>K</i><sup>−1</sup>, or gates renormalized over the top <i>K</i></td></tr>
-    <tr><td>Residual branch</td><td colspan="4"><i>L</i><sup>−1</sup></td></tr>
-    <tr class="grp"><td colspan="5">Load balancing</td></tr>
-    <tr><td>Aux loss<sup>†</sup>, z-loss</td><td colspan="4">average over layers</td></tr>
-    <tr><td>QB expert biases</td><td colspan="4">HP free</td></tr>
+    <tr class="grp"><td colspan="2">Initialization (standard deviation)</td></tr>
+    <tr><td>Expert groups <i>G</i></td><td class="mssp"><i>N</i> / <i>N<sub>e</sub></i></td></tr>
+    <tr><td>Router</td><td>0<sup>∗</sup> if <i>K</i> = o(<i>N</i>), else <i>N</i><sup>−1/2</sup></td></tr>
+    <tr><td>Expert in</td><td class="mssp"><i>N</i><sup>−1/2</sup>, tied in groups</td></tr>
+    <tr><td>Expert out</td><td class="mssp"><i>N</i><sup>1/2</sup><i>N<sub>e</sub></i><sup>−1</sup>, tied in groups</td></tr>
+    <tr class="grp"><td colspan="2">Adam learning rate</td></tr>
+    <tr><td>Router, expert in, expert out</td><td>(fan-in)<sup>−1</sup></td></tr>
+    <tr class="grp"><td colspan="2">Adam <span class="nc">ε</span></td></tr>
+    <tr><td>Router</td><td><i>M</i><sup>−1</sup><i>L</i><sup>−1</sup></td></tr>
+    <tr><td>Expert in</td><td><i>M</i><sup>−1</sup><i>N<sub>e</sub></i><sup>−1</sup><i>L</i><sup>−1</sup></td></tr>
+    <tr><td>Expert out</td><td><i>N</i><sup>−1</sup><i>M</i><sup>−1</sup><i>L</i><sup>−1</sup></td></tr>
+    <tr class="grp"><td colspan="2">Muon learning rate</td></tr>
+    <tr><td>Router, expert in, expert out</td><td>(fan-out/fan-in)<sup>1/2</sup></td></tr>
+    <tr class="grp"><td colspan="2">Block</td></tr>
+    <tr><td>Aggregation</td><td><i>K</i><sup>−1</sup>, or gates renormalized over the top <i>K</i></td></tr>
+    <tr><td>Residual branch</td><td><i>L</i><sup>−1</sup></td></tr>
+    <tr class="grp"><td colspan="2">Load balancing</td></tr>
+    <tr><td>Aux loss<sup>†</sup>, z-loss</td><td>average over layers</td></tr>
+    <tr><td>QB expert biases</td><td>HP free</td></tr>
   </tbody>
 </table>
 </div>
-<p class="tblcap"><strong>MSSP for SGD, AdamW and Muon, MoE weights.</strong> All other weights follow μP (hidden weights: initialization (fan-in)<sup>−1/2</sup>, learning rate (fan-in)<sup>−1</sup>, ε ∝ <i>N</i><sup>−1</sup><i>L</i><sup>−1</sup>). Entries in color are where MSSP departs from μP. Under Muon, each update is scaled by (fan-out/fan-in)<sup>1/2</sup> and the base learning rate stays fixed across widths. ε drops out, and the initialization, tying and block rules are the same as for AdamW. SGD learning rates are given for the three canonical paths only (–). <sup>∗</sup>With tied experts and a router at zero, deterministic top-<i>K</i> selection sends every token to the same experts, which then receive identical gradients and never separate. Stochastic routing breaks the tie. We recommend Gumbel sampling of the active experts <a class="cite" href="#ref-gumbel">[6]</a>, which is uniform at zero initialization and learns the router smoothly instead of through sharp routing flips. Random top-<i>K</i> selection also works, but neither is the default in common MoE code. <sup>†</sup>On normalized scores, as in DeepSeek-V3 (<a href="#lb">load-balancing section</a>). The full table, including embeddings, normalization and the unembedding, and the Muon coordinate checks are in Appendix&nbsp;B of the paper.</p>
+<p class="tblcap"><strong>MSSP for SGD, AdamW and Muon, MoE weights.</strong> All other weights follow μP (hidden weights: initialization (fan-in)<sup>−1/2</sup>, learning rate (fan-in)<sup>−1</sup>, ε ∝ <i>N</i><sup>−1</sup><i>L</i><sup>−1</sup>). Entries in color are where MSSP departs from μP. Under Muon, each update is scaled by (fan-out/fan-in)<sup>1/2</sup> and the base learning rate stays fixed across widths. ε drops out, and the initialization, tying and block rules are the same as for AdamW. <sup>∗</sup>With tied experts and a router at zero, deterministic top-<i>K</i> selection sends every token to the same experts, which then receive identical gradients and never separate. Stochastic routing breaks the tie. We recommend Gumbel sampling of the active experts <a class="cite" href="#ref-gumbel">[6]</a>, which is uniform at zero initialization and learns the router smoothly instead of through sharp routing flips. Random top-<i>K</i> selection also works, but neither is the default in common MoE code. <sup>†</sup>On normalized scores, as in DeepSeek-V3 (<a href="#lb">load-balancing section</a>). The full table, including embeddings, normalization and the unembedding, and the Muon coordinate checks are in Appendix&nbsp;B of the paper.</p>
 
 <p>On a general path, the experts share their initial weights within <i>G</i>&nbsp;≍&nbsp;<i>N</i>/<i>N<sub>e</sub></i> groups and are independent across groups. MSSP exists whenever the active expert width <i>K N<sub>e</sub></i> grows at least as fast as <i>N</i>, which includes fixed <i>K</i> with <i>N<sub>e</sub></i>&nbsp;≍&nbsp;<i>N</i>. If <i>K N<sub>e</sub></i> grows slower, as for fixed <i>K</i> and fixed <i>N<sub>e</sub></i>, no parameterization in our class is maximally scale stable.</p>
 
-<p>One could expect that sharing initial weights may harm specialization. But top-<i>K</i> selection sends different tokens to different experts, so the experts see different data and separate during training. After only about 600 steps, the expert diversity under MSSP is actually larger than under independent initialization (μP), and the gap grows with width (Figure&nbsp;6).</p>
+<p>When co-scaling all axes proportionally (many large experts), all experts in one MoE layer share their initial weights. One could expect that sharing initial weights may harm specialization. But top-<i>K</i> selection sends different tokens to different experts, so the experts see different data and separate during training. After only about 600 steps, the expert diversity under MSSP is actually larger than under independent initialization (μP), and the gap grows with width (Figure&nbsp;6).</p>
 
 <figure class="figure figure--wide" id="divfig">
   <div class="figure__frame int">
