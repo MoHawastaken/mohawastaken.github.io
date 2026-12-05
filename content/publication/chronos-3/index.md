@@ -27,6 +27,11 @@ url_slides: ''
 url_source: ''
 url_video: ''
 
+image:
+  caption: 'Hourly electricity load in Austria (ENTSO-E), from a public dataset, in the days before Easter Monday, April 22, 2019. Without text, Chronos-3 forecast an ordinary Monday (gray). Given a note that Monday is Easter Monday and information on how far load fell on the last two Easter Mondays, it forecast the holiday dip (purple) and cut its forecast error by 53%.'
+  focal_point: ''
+  preview_only: false
+
 projects: []
 ---
 
