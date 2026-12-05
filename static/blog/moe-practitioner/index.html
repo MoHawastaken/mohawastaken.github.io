@@ -536,7 +536,7 @@
 
 <p>This suggests that the gap reported by Wang et al. <a class="cite" href="#ref-lossfree">[9]</a> may, at least in part, be attributed to the unnormalized baseline rather than to the balancing mechanism itself.</p>
 
-<p>Nonetheless, while we observe no performance gap between the normalized auxiliary loss and QB, QB has the practical advantage that it introduces no hyperparameter that must be tuned or rescaled. Its biases enter only the top-<i>K</i> selection, and after each step each expert's bias moves by the amount that would leave it exactly at its share of <i>|B|K/M</i> tokens.</p>
+<p>Nonetheless, while we observe no performance gap between the normalized auxiliary loss and QB, QB has the practical advantage that it introduces neither additional loss terms nor hyperparameters that must be tuned or rescaled. Its biases enter only the top-<i>K</i> selection.</p>
 
 <p><strong>Gate normalization in open models.</strong> Most open MoEs renormalize the selected gates to sum to one, with sigmoid scores (DeepSeek-V3, Kimi K2, GLM-4.5) or with softmax scores (Mixtral, Qwen3, Gemma 4, gpt-oss). Some use a softmax over all experts without renormalization, so the gates sum to about <i>K</i>/<i>M</i> at initialization (OLMoE, DeepSeek-V2, Grok-2). On sparse paths this can become a scaling issue as well. Unnormalized sigmoid gates are rare. Llama 4 uses them with <i>K</i>&nbsp;=&nbsp;1, and Cohere's North-Mini-Code with <i>K</i>&nbsp;=&nbsp;8. Renormalizing the selected gates over the top <i>K</i> provides the 1/<i>K</i> aggregation factor implicitly. With unnormalized sigmoid scores, as in our experiments, multiply the sum of the gated expert outputs by 1/<i>K</i> explicitly.</p>
 
