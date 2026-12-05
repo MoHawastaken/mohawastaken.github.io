@@ -13,7 +13,7 @@ doi: ''
 
 publishDate: '2026-05-15T00:00:00Z'
 
-publication: '*Preprint; Oral at [ICML HiLD Workshop 2026](https://sites.google.com/view/hidimlearning/home)*'
+publication: '*NeurIPS 2026; Oral at [ICML HiLD Workshop 2026](https://sites.google.com/view/hidimlearning/home)*'
 
 featured: true
 share: false
