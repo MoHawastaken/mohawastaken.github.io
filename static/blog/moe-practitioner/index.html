@@ -323,7 +323,7 @@
 </figure>
 
 <ul class="wins">
-  <li><strong>Better models for less compute.</strong> MSSP changes only the tensorwise initialization and learning rate, and it does not need learning-rate tuning per model size, so it saves compute while improving performance. As soon as the number of experts grows, MSSP improves more and more over standard scaling as the model grows, even though its learning rate is retuned at every width (Figure&nbsp;2). MSSP refines μP for MoE scaling, and performs as well or better across the board. At <i>N</i>&nbsp;=&nbsp;2048 after 10B tokens, standard scaling would need an estimated 1.7× the compute of MSSP to match its performance with many fine-grained experts and 1.35× with many large experts. In other words, MSSP clearly outperforms standard scaling.</li>
+  <li><strong>Better models for less compute.</strong> MSSP changes only the tensorwise initialization and optimizer hyperparameters compared to standard scaling, and it does not need learning-rate tuning per model size. As soon as the number of experts grows, MSSP improves more and more over standard scaling with growing model size, even when tuning the learning rate at each model size (Figure&nbsp;2). MSSP refines μP for MoE scaling, and performs as well or better across the board. At <i>N</i>&nbsp;=&nbsp;2048 after 10B tokens, standard scaling would need an estimated 1.7× the compute of MSSP to match its performance with many fine-grained experts and 1.35× with many large experts.</li>
 </ul>
 
 <figure class="figure">
