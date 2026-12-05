@@ -35,10 +35,10 @@ profiles:
     url: https://scholar.google.com/citations?user=O0PrX4sAAAAJ&hl=en
 
 interests:
-  - Deep Learning Theory
   - Principled Neural Network Scaling
-  - Statistics
   - Time Series Foundation Models
+  - Deep Learning Theory
+  - Statistics
 
 education:
   - area: PhD Theory of Machine Learning
