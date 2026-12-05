@@ -260,6 +260,9 @@
   .refs h2 { margin: 0 0 0.8rem; font-size: 0.78rem; text-decoration: none; letter-spacing: 0.13em; color: var(--muted); }
   .refs ol { margin: 0; padding-left: 1.4rem; font-size: 0.86rem; line-height: 1.55; color: var(--muted); }
   .refs li { margin-bottom: 0.4rem; }
+  .bibwrap { position: relative; margin: 0.6rem 0 0; }
+  .bibtex { margin: 0; padding: 0.9rem 1.1rem; background: var(--light); border-left: 2.5px solid var(--navy); border-radius: 0 8px 8px 0; font-family: var(--mono); font-size: 0.8rem; line-height: 1.55; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 4.6rem; }
+  .bibwrap .btn { position: absolute; top: 0.5rem; right: 0.5rem; background: var(--cream); }
   .cite { font-size: 0.74em; vertical-align: super; line-height: 0; text-decoration: none; margin-left: 0.05em; }
   .nw { white-space: nowrap; }
   .nt, .tbl .nc { text-transform: none; }
@@ -412,7 +415,7 @@
 
 
 
-<h2 id="rules">MSSP for SGD, AdamW and Muon</h2>
+<h2 id="rules">MSSP for AdamW and Muon</h2>
 
 <p><a href="#mup">Appendix&nbsp;A</a> gives an intuitive introduction to μP, and <a href="#why">Appendix&nbsp;B</a> explains why MSSP provides a necessary scale-stability correction in MoEs.</p>
 
@@ -449,7 +452,7 @@
   </tbody>
 </table>
 </div>
-<p class="tblcap"><strong>MSSP for SGD, AdamW and Muon, MoE weights.</strong> All other weights follow μP (hidden weights: initialization (fan-in)<sup>−1/2</sup>, learning rate (fan-in)<sup>−1</sup>, ε ∝ <i>N</i><sup>−1</sup><i>L</i><sup>−1</sup>). Entries in color are where MSSP departs from μP. Under Muon, each update is scaled by (fan-out/fan-in)<sup>1/2</sup> and the base learning rate stays fixed across widths. ε drops out, and the initialization, tying and block rules are the same as for AdamW. <sup>∗</sup>With tied experts and a router at zero, deterministic top-<i>K</i> selection sends every token to the same experts, which then receive identical gradients and never separate. Stochastic routing breaks the tie. We recommend Gumbel sampling of the active experts <a class="cite" href="#ref-gumbel">[6]</a>, which is uniform at zero initialization and learns the router smoothly instead of through sharp routing flips. Random top-<i>K</i> selection also works, but neither is the default in common MoE code. <sup>†</sup>On normalized scores, as in DeepSeek-V3 (<a href="#lb">load-balancing section</a>). The full table, including embeddings, normalization and the unembedding, and the Muon coordinate checks are in Appendix&nbsp;B of the paper.</p>
+<p class="tblcap"><strong>MSSP for AdamW and Muon, MoE weights.</strong> All other weights follow μP (hidden weights: initialization (fan-in)<sup>−1/2</sup>, learning rate (fan-in)<sup>−1</sup>, ε ∝ <i>N</i><sup>−1</sup><i>L</i><sup>−1</sup>). Entries in color are where MSSP departs from μP. Under Muon, each update is scaled by (fan-out/fan-in)<sup>1/2</sup> and the base learning rate stays fixed across widths. ε drops out, and the initialization, tying and block rules are the same as for AdamW. <sup>∗</sup>With tied experts and a router at zero, deterministic top-<i>K</i> selection sends every token to the same experts, which then receive identical gradients and never separate. Stochastic routing breaks the tie. We recommend Gumbel sampling of the active experts <a class="cite" href="#ref-gumbel">[6]</a>, which is uniform at zero initialization and learns the router smoothly instead of through sharp routing flips. Random top-<i>K</i> selection also works, but neither is the default in common MoE code. <sup>†</sup>On normalized scores, as in DeepSeek-V3 (<a href="#lb">load-balancing section</a>). The full table, including embeddings, normalization and the unembedding, and the Muon coordinate checks are in Appendix&nbsp;B of the paper.</p>
 
 <p>On a general path, the experts share their initial weights within <i>G</i>&nbsp;≍&nbsp;<i>N</i>/<i>N<sub>e</sub></i> groups and are independent across groups. MSSP exists whenever the active expert width <i>K N<sub>e</sub></i> grows at least as fast as <i>N</i>, which includes fixed <i>K</i> with <i>N<sub>e</sub></i>&nbsp;≍&nbsp;<i>N</i>. If <i>K N<sub>e</sub></i> grows slower, as for fixed <i>K</i> and fixed <i>N<sub>e</sub></i>, no parameterization in our class is maximally scale stable.</p>
 
@@ -471,9 +474,9 @@
 </figure>
 
 
-<h2 id="eps">Without layerwise Adam <span class="nt">ε</span>, expert updates vanish</h2>
+<h2 id="eps">Without per-class Adam <span class="nt">ε</span>, expert updates vanish</h2>
 
-<p>In dense networks the gradient entries of hidden weights typically scale as <i>N</i><sup>−1</sup>. In MoEs the expert gradients vanish more aggressively, as <i>N</i><sup>−2</sup>. Keeping the expert updates alive at large width then requires high precision and a layerwise ε.</p>
+<p>In dense networks the gradient entries of hidden weights typically scale as <i>N</i><sup>−1</sup>. In MoEs the expert gradients vanish more aggressively, as <i>N</i><sup>−2</sup>. Keeping the expert updates alive at large width then requires high precision and a per-class ε.</p>
 
 <figure class="figure">
   <div class="figure__frame clear"><img src="assets/projects/2026_scaling-moe/blog/practitioner/gradnorm-mssp-regime2-vs-3.png" alt="Width exponents of the gradient RMS of the input, router, expert in, expert out and output weights over 1000 steps under MSSP, MLP MoE trained with Adam, many fine-grained and many large experts. Output near 0 and input and router near minus 1 in both. Expert out near minus 2 in both. Expert in near minus 1 with many fine-grained experts and near minus 2 with many large experts."></div>
@@ -497,7 +500,7 @@
     <p class="readout" id="eps-readout"></p>
     <table class="xtbl" id="eps-table"><thead><tr><th>Tensor</th><th>Width exponent</th><th>Gradient RMS at <i>N</i>&nbsp;=&nbsp;2048</th><th>Ratio to ε at <i>N</i>&nbsp;=&nbsp;2048</th><th>Crosses ε at width</th></tr></thead><tbody></tbody></table>
   </div>
-  <figcaption><strong>Figure 8. Without layerwise Adam ε, updates in expert layers vanish at frontier scale.</strong> When does a global ε stop expert learning? Gradient RMS per tensor type of a Transformer MoE with many large experts (8 layers, QB, 4 seeds), geometric mean over layers, averaged over a window of 10 steps that you choose, fitted over widths 256 to 2048 (solid) and extrapolated (dashed), against a global Adam ε (gray). All 100 steps lie inside the learning-rate warmup. Crossing widths in the table are for the layer mean and, in parentheses, the earliest layer. The extrapolation assumes the power law keeps holding. Hover the chart to read off the gradients at any width. Under MSSP's layerwise ε, each tensor's ε scales like its gradient, so that the relative scale of gradients and ε remains scale-stable, and consequently the layerwise update size too.</figcaption>
+  <figcaption><strong>Figure 8. Without per-class Adam ε, updates in expert layers vanish at frontier scale.</strong> When does a global ε stop expert learning? Gradient RMS per tensor type of a Transformer MoE with many large experts (8 layers, QB, 4 seeds), geometric mean over layers, averaged over a window of 10 steps that you choose, fitted over widths 256 to 2048 (solid) and extrapolated (dashed), against a global Adam ε (gray). All 100 steps lie inside the learning-rate warmup. Crossing widths in the table are for the layer mean and, in parentheses, the earliest layer. The extrapolation assumes the power law keeps holding. Hover the chart to read off the gradients at any width. Under MSSP's per-class ε, each tensor's ε scales like its gradient, so that the relative scale of gradients and ε remains scale-stable, and consequently the layerwise update size too.</figcaption>
 </figure>
 
 <p>From Figure&nbsp;8 it might look tempting to simply use a tiny global ε such as 10<sup>−14</sup>. But the gradient entries shrink considerably over the course of training. Hence (a) the critical width is likely much smaller than Figure&nbsp;8 suggests after 100 steps, and (b) the relative effect of ε on the update size still depends on the width, so it induces width-dependent training dynamics at sufficient scale.</p>
@@ -723,7 +726,7 @@
   <figcaption><strong>Figure 18. Only MSSP balances all subterms, both forward and backward, and induces fully scale-stable training dynamics.</strong> Coordinate checks, width exponents of each term over training. An exponent of zero means the term is width-independent. Left, forward: Transformer MoEs with many fine-grained experts under QB, first MoE layer, widths 256 to 2048, 4 seeds, 100 steps. Under μP the initialization and init-propagating terms of the aggregated output vanish as <i>N</i><sup>−1/2</sup>, under MSSP all terms stay at zero. Right, backward: MLP MoEs with many large experts trained with Adam, widths 256 to 2048, 4 seeds, 1000 steps, the four terms of the gradient that reaches the residual stream through the experts. Gradient entries are expected to scale as <i>N</i><sup>−1</sup>. Under μP the initialization and init-propagating terms decay as <i>N</i><sup>−3/2</sup>, so they vanish relative to the others. Under MSSP every term follows <i>N</i><sup>−1</sup>. Its initialization and effective-init terms are exactly zero, because the last layer starts at zero.</figcaption>
 </figure>
 
-The same decomposition applies to the backward pass, where the gradient that reaches the residual stream through the experts splits into initialization, init-propagating, effective-init and effective-propagating terms. Their scaling can be predicted as well. Gradient entries should scale as <i>N</i><sup>−1</sup>. Under μP the initialization and init-propagating terms decay as <i>N</i><sup>−3/2</sup> instead and vanish relative to the others, while under MSSP every term follows <i>N</i><sup>−1</sup> (Figure&nbsp;18, right). The whole check costs four widths, four seeds and 100 steps, all inside the warmup, and catches a wrong initialization or learning-rate exponent before any sweep is launched.</p>
+<p>The same decomposition applies to the backward pass, where the gradient that reaches the residual stream through the experts splits into initialization, init-propagating, effective-init and effective-propagating terms. Their scaling can be predicted as well. Gradient entries should scale as <i>N</i><sup>−1</sup>. Under μP the initialization and init-propagating terms decay as <i>N</i><sup>−3/2</sup> instead and vanish relative to the others, while under MSSP every term follows <i>N</i><sup>−1</sup> (Figure&nbsp;18, right). The whole check costs four widths, four seeds and 100 steps, all inside the warmup, and catches a wrong initialization or learning-rate exponent before any sweep is launched.</p>
 
 <ul class="checklist">
   <li><span class="k">Per layer</span><span>Effective and init-propagating update of every weight. Exponent zero, except the per-expert init-propagating update of the expert output with many fine-grained experts under MSSP, which is meant to grow as <i>N</i><sup>1/2</sup> and is averaged out by the aggregation.</span></li>
@@ -732,6 +735,20 @@ The same decomposition applies to the backward pass, where the gradient that rea
   <li><span class="k">Gradients</span><span>Gradient RMS per tensor, against the Adam ε of that tensor (<a href="#eps">Adam ε section</a>).</span></li>
   <li><span class="k">Router</span><span>Histogram of the router logits over steps and widths (Figure&nbsp;10).</span></li>
 </ul>
+
+<h2 id="cite">Citation</h2>
+
+<p>If you found this blog post or our paper useful, consider citing our paper:</p>
+
+<div class="bibwrap">
+  <pre class="bibtex" id="bibtex">@article{vankadara2026scale,
+  title={How to Scale Mixture-of-Experts: From muP to the Maximally Scale-Stable Parameterization},
+  author={Vankadara, Leena Chennuru and Haas, Moritz and Hayward, Luke and Bordt, Sebastian and Breccia, Alessandro},
+  journal={arXiv preprint arXiv:2605.14200},
+  year={2026}
+}</pre>
+  <button class="btn" type="button" onclick="(function(b){var t=document.getElementById('bibtex').textContent;try{navigator.clipboard.writeText(t).then(function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy';},1500);});}catch(e){}})(this)">Copy</button>
+</div>
 
 <section class="refs">
   <h2>References</h2>
