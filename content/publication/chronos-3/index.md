@@ -30,6 +30,6 @@ url_video: ''
 projects: []
 ---
 
-At the time of its release, Chronos-3 beats all other open-weight time series foundation models on fev-bench, GIFT-Eval and TIME. Our tiny model beats Chronos-2 on ≈73% of tasks in these 3 benchmarks *in just 37MB* (without the optional aggregation head); our large model the best performance across the board while still fitting on a single GPU.
+At the time of its release, Chronos-3 beats all other open-weight time series foundation models on fev-bench, GIFT-Eval and TIME. Our tiny model beats Chronos-2 on ≈73% of tasks in these 3 benchmarks *in just 37MB* (without the optional aggregation head). Our large model achieves the best performance across the board while still fitting on a single GPU.
 
 But Chronos-3 makes a more fundamental contribution: For every time series with limited context, there are several plausible continuations, and sometimes correct forecasting is simply impossible without the right context. This is why Chronos-3 allows to include textual context that may describe expected events, dependencies between covariates, trend onsets, etc. Now, the model takes care of predicting the patterns available in the time series as good as possible, but the overall quality of the forecast depends on the quality of the additional context you can provide.
