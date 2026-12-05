@@ -30,7 +30,7 @@ organizations:
 # Need to use another icon? Simply download the SVG icon to your `assets/media/icons/` folder.
 profiles:
   - icon: brands/github
-    url: https://github.com/moritzhaas
+    url: https://github.com/MoHawastaken
   - icon: academicons/google-scholar
     url: https://scholar.google.com/citations?user=O0PrX4sAAAAJ&hl=en
 

@@ -19,7 +19,7 @@ featured: true
 share: false
 
 url_pdf: 'https://arxiv.org/pdf/2305.14077'
-url_code: 'https://github.com/moritzhaas/mind-the-spikes'
+url_code: 'https://github.com/MoHawastaken/mind-the-spikes'
 url_dataset: ''
 url_poster: 'https://mohawastaken.github.io/publication/mindthespikes/mindthespikes_poster_neurips.pdf'
 url_project: ''
