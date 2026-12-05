@@ -36,7 +36,7 @@ profiles:
 
 interests:
   - Deep Learning Theory
-  - Scaling Theory
+  - Principled Neural Network Scaling
   - Statistics
   - Time Series Foundation Models
 
