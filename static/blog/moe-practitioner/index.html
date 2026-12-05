@@ -286,9 +286,9 @@
     <ul>
       <li><b>MSSP is a joint scaling rule</b> of layerwise initialization and optimizer hyperparameters as a function of model size that enables predictable, scale-stable scaling in MoEs. It covers arbitrary scaling paths of width, depth, expert width and number of experts, and we characterize the limiting training dynamics along them.</li>
       <li>Using MSSP, <b>hyperparameters reliably transfer</b> along these scaling paths, tuned once at a small base width.</li>
-      <li><b>MSSP outperforms standard scaling at a fraction of the compute</b>, even when the learning rate of standard scaling is retuned at every width. At <i>N</i>&nbsp;=&nbsp;2048 after 10B tokens, MSSP matches standard scaling with an estimated 59% of the compute with many fine-grained experts and 74% with many large experts, and the saving grows with model size.</li>
+      <li><b>MSSP outperforms standard scaling without additional compute</b>, even when the learning rate of standard scaling is retuned at every width. The performance gap grows with model size.</li>
       <li><b>Tuning the per-class multipliers at base size</b> improves transfer and performance at all scales.</li>
-      <li><b>We derive the correct scaling of load-balancing losses.</b> On normalized scores, the auxiliary loss performs on par with hyperparameter-free QB expert biases at every width. On unnormalized scores, it drives the router logits down and performs worse at increasing model scale.</li>
+      <li><b>We derive the correct scaling of load-balancing losses.</b> On normalized scores, the auxiliary loss performs on par with hyperparameter-free QB expert biases at every width. On unnormalized scores, it drives the router logits down and performs worse at increasing model scale. Using QB expert biases avoids additional loss terms and hyperparameters that need to be tuned.</li>
       <li><b>Adam's ε has to scale per tensor class</b>, or expert updates vanish at frontier scale.</li>
     </ul>
   </section>
