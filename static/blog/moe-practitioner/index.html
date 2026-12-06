@@ -268,6 +268,12 @@
   .bibtex { margin: 0; padding: 0.9rem 1.1rem; background: var(--light); border-left: 2.5px solid var(--navy); border-radius: 0 8px 8px 0; font-family: var(--mono); font-size: 0.8rem; line-height: 1.55; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 4.6rem; }
   .bibwrap .btn { position: absolute; top: 0.5rem; right: 0.5rem; background: var(--cream); }
   .cite { font-size: 0.74em; vertical-align: super; line-height: 0; text-decoration: none; margin-left: 0.05em; }
+  .refpop { position: absolute; z-index: 60; width: max-content; max-width: min(380px, calc(100vw - 24px)); padding: 0.75rem 0.9rem 0.7rem; background: var(--light); border: 1.5px solid var(--rule); border-radius: 10px; box-shadow: 0 6px 22px rgba(34, 37, 58, 0.16); font-family: var(--sans); color: var(--ink); text-align: left; }
+  .refpop[hidden] { display: none; }
+  .refpop p { margin: 0; }
+  .refpop .rp-sum { font-size: 0.86rem; line-height: 1.5; }
+  .refpop .rp-ref { margin-top: 0.5rem; padding-top: 0.45rem; border-top: 1px solid var(--rule-soft); font-size: 0.76rem; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
+  .refpop .rp-n { font-weight: 700; color: var(--brown); }
   .nw { white-space: nowrap; }
   .nt, .tbl .nc { text-transform: none; }
   @media (max-width: 640px) { body { font-size: 16px; } h2 { margin-top: 2.8rem; font-size: 1rem; } }
@@ -513,7 +519,7 @@
 
 <h2 id="lb">Load balancing</h2>
 
-<p>In our experiments, we compared three different load balancing strategies: 1) the Switch-style auxiliary loss <a class="cite" href="#ref-switch">[5]</a> applied directly to unnormalized sigmoid scores, 2) the same loss applied to normalized scores, as in DeepSeek-V3 <a class="cite" href="#ref-dsv3">[7]</a>, and 3) QB expert biases <a class="cite" href="#ref-qb">[8]</a>. While QB outperforms the auxiliary loss on unnormalized scores, with a gap that grows with width, in line with existing literature <a class="cite" href="#ref-lossfree">[9]</a>, the auxiliary loss on normalized scores matches the validation loss of QB at every width (Figure&nbsp;9).</p>
+<p>In our experiments, we compared three different load balancing strategies: 1) the Switch-style auxiliary loss <a class="cite" href="#ref-switch">[5]</a> applied directly to unnormalized sigmoid scores, 2) the same loss applied to normalized scores, as in DeepSeek-V3 <a class="cite" href="#ref-dsv3">[7]</a>, and 3) QB expert biases <a class="cite" href="#ref-qb">[8]</a><a class="cite" href="#ref-qb-dial">[9]</a>. While QB outperforms the auxiliary loss on unnormalized scores, with a gap that grows with width, in line with existing literature <a class="cite" href="#ref-lossfree">[10]</a>, the auxiliary loss on normalized scores matches the validation loss of QB at every width (Figure&nbsp;9).</p>
 
 <figure class="figure">
   <div class="figure__frame"><img src="assets/projects/2026_scaling-moe/blog/practitioner/lr-sweep-mssp-regime3.png" alt="Validation loss after 2.5B tokens against the learning rate from about 0.0027 to 0.022 for MSSP with many large experts under QB, widths 256 to 2048, with stars at the optimum. Dotted lines mark the best loss with the unnormalized auxiliary loss, well above QB at large width. Dashed lines mark the normalized auxiliary loss, on top of QB."></div>
@@ -541,7 +547,7 @@
   <figcaption><strong>Figure 10. On unnormalized scores, the auxiliary loss drives the router logits down.</strong> Router logits before (top) and after (bottom) the sigmoid over the first 100 steps, logged every 10 steps. First MoE layer of an 8-layer Transformer MoE, MSSP with many fine-grained experts, widths 256 to 2048 (darker is wider). The axes of each panel are fixed over the steps. From left: auxiliary loss on unnormalized sigmoid scores, the same with a <i>K</i><sup>−1</sup>-scaled weight, the auxiliary loss on normalized scores, and QB expert biases.</figcaption>
 </figure>
 
-<p>This suggests that the gap reported by Wang et al. <a class="cite" href="#ref-lossfree">[9]</a> may, at least in part, be attributed to the unnormalized baseline rather than to the balancing mechanism itself.</p>
+<p>This suggests that the gap reported by Wang et al. <a class="cite" href="#ref-lossfree">[10]</a> may, at least in part, be attributed to the unnormalized baseline rather than to the balancing mechanism itself.</p>
 
 <p>Nonetheless, while we observe no performance gap between the normalized auxiliary loss and QB, QB has the practical advantage that it introduces neither additional loss terms nor hyperparameters that must be tuned or rescaled. Its biases enter only the top-<i>K</i> selection.</p>
 
@@ -549,7 +555,7 @@
 
 <h2 id="multipliers">Tuning multipliers per tensor class at small width improves performance and transfer</h2>
 
-<p>The scaling rules fix how each hyperparameter changes with the width, but not its constant. These constants are the multipliers per tensor class, one for each type of weight such as the embedding, router, expert in and expert out, tuned once at the base width and then carried along unchanged. In principle, one could tune every tensor’s multiplier separately, but in practice a few seem to suffice. Blake et al. discuss which ones are typically tuned in the literature <a class="cite" href="#ref-umup">[10]</a>. Sufficient tuning at base size is necessary for optimal performance. It also matters for judging transfer. Each width has its own loss surface over the hyperparameters, with a lower optimum at larger width. If some multipliers stay untuned, a learning-rate sweep is a slice through these surfaces away from their joint optimum, and its best learning rate can appear to shift with width although the optimum itself transfers (Figure&nbsp;11, a sketch, not measured data).</p>
+<p>The scaling rules fix how each hyperparameter changes with the width, but not its constant. These constants are the multipliers per tensor class, one for each type of weight such as the embedding, router, expert in and expert out, tuned once at the base width and then carried along unchanged. In principle, one could tune every tensor’s multiplier separately, but in practice a few seem to suffice. Blake et al. discuss which ones are typically tuned in the literature <a class="cite" href="#ref-umup">[11]</a>. Sufficient tuning at base size is necessary for optimal performance. It also matters for judging transfer. Each width has its own loss surface over the hyperparameters, with a lower optimum at larger width. If some multipliers stay untuned, a learning-rate sweep is a slice through these surfaces away from their joint optimum, and its best learning rate can appear to shift with width although the optimum itself transfers (Figure&nbsp;11, a sketch, not measured data).</p>
 
 <figure class="figure figure--wide" id="slicefig">
   <div class="figure__frame int">
@@ -624,7 +630,7 @@
   <figcaption><strong>Figure 14. CLT scaling: sums of independent entries grow as <i>N</i><sup>1/2</sup>.</strong> Central-limit scaling at initialization. Top: the <i>N</i> entries of a unit-RMS input <i>x</i>, two rows of <i>W</i> ~ 𝒩(0, 1), and their products <i>W<sub>ij</sub> x<sub>j</sub></i> (coral positive, navy negative, paler is smaller). Their signs are random, so the products partly cancel. Summed over <i>j</i> they give the two outputs <i>h</i><sub>1</sub> and <i>h</i><sub>2</sub> (bar on the right). Bottom: the same sums drawn head to tail. Gray is the running sum over <i>j</i>, the colored arrow is the total, the dashed circle marks unit RMS. Left: the sum grows as √<i>N</i>, and an arrow that leaves the chart ends in a double chevron. Right: the same terms with <i>W</i> ~ 𝒩(0, 1/<i>N</i>) stay at unit RMS. The RMS below each panel is taken over 32 output coordinates.</figcaption>
 </figure>
 
-<p>The update behaves differently. The gradient of <i>W</i> is the outer product <i>dh x</i><sub>past</sub><sup>⊤</sup> of the gradient <i>dh</i> that reaches the layer's output and the activations <i>x</i><sub>past</sub> that came in, so it has rank one. Adam normalizes it entry by entry, so every entry of Δ<i>W</i> has size about the learning rate η, with a sign that follows <i>dh<sub>i</sub> x</i><sub>past,<i>j</i></sub>. The update then acts on the next input <i>x</i><sub>fwd</sub>. Inputs during training are correlated, so the terms Δ<i>W<sub>ij</sub> x</i><sub>fwd,<i>j</i></sub> mostly share a sign. They add up like a law of large numbers, and Δ<i>W x</i><sub>fwd</sub> grows as <i>N</i> instead of √<i>N</i>. Only a learning rate proportional to 1/<i>N</i> keeps it of order one (Figure&nbsp;15). Hence Adam's learning rate should always scale as 1/fan-in. For Muon, preserving unit RMS norm requires the learning-rate scaling (fan-out/fan-in)<sup>1/2</sup> in spectral layers <a class="cite" href="#ref-lmo">[11]</a>.</p>
+<p>The update behaves differently. The gradient of <i>W</i> is the outer product <i>dh x</i><sub>past</sub><sup>⊤</sup> of the gradient <i>dh</i> that reaches the layer's output and the activations <i>x</i><sub>past</sub> that came in, so it has rank one. Adam normalizes it entry by entry, so every entry of Δ<i>W</i> has size about the learning rate η, with a sign that follows <i>dh<sub>i</sub> x</i><sub>past,<i>j</i></sub>. The update then acts on the next input <i>x</i><sub>fwd</sub>. Inputs during training are correlated, so the terms Δ<i>W<sub>ij</sub> x</i><sub>fwd,<i>j</i></sub> mostly share a sign. They add up like a law of large numbers, and Δ<i>W x</i><sub>fwd</sub> grows as <i>N</i> instead of √<i>N</i>. Only a learning rate proportional to 1/<i>N</i> keeps it of order one (Figure&nbsp;15). Hence Adam's learning rate should always scale as 1/fan-in. For Muon, preserving unit RMS norm requires the learning-rate scaling (fan-out/fan-in)<sup>1/2</sup> in spectral layers <a class="cite" href="#ref-lmo">[12]</a>.</p>
 
 <div class="hwx" role="img" aria-label="Delta h equals Delta W times x forward, where Delta W is the rank-one outer product of dh and x past transposed">
   <svg viewBox="0 0 236 124" aria-hidden="true">
@@ -660,7 +666,7 @@
 
 <p>Weight decay should not change with width either. AdamW decouples the weight decay from the gradient update, which is the right way to decay weights under Adam (see <a href="https://fabian-sp.github.io/posts/2024/02/decoupling/" target="_blank" rel="noopener">this clear explanation</a>). But PyTorch's implementation of AdamW multiplies the decay by the learning rate, <i>W</i> ← <i>W</i> − η λ <i>W</i>. Under μP the learning rate shrinks with model size as 1/fan-in, and the effective weight decay ηλ shrinks with it. To keep the decay width-independent, divide each group's weight decay by its learning-rate multiplier. Dividing also by the peak learning rate keeps the decay fixed when the learning rate is retuned.</p>
 
-<p>Muon replaces each matrix update by its orthogonalized momentum, which fixes the update's spectral norm instead of its entries. We follow NVIDIA's Emerging-Optimizers implementation exactly <a class="cite" href="#ref-muon">[12]</a>, with the non-default setting <code>scale_mode="unit_rms_norm"</code>, which scales every update by (fan-out/fan-in)<sup>1/2</sup>, which keeps it stable in the RMS-to-RMS operator norm. Attention blocks are square and get 1. Muon normalizes the gradient magnitude away, so no ε correction is needed. In an MoE, orthogonalize each expert as its own matrix. Orthogonalizing the stacked expert tensor couples the experts and, after tied initialization, shrinks each expert's update by about <i>M</i><sup>−1/2</sup>. Embeddings, the unembedding and normalization gains keep AdamW.</p>
+<p>Muon replaces each matrix update by its orthogonalized momentum, which fixes the update's spectral norm instead of its entries. We follow NVIDIA's Emerging-Optimizers implementation exactly <a class="cite" href="#ref-muon">[13]</a>, with the non-default setting <code>scale_mode="unit_rms_norm"</code>, which scales every update by (fan-out/fan-in)<sup>1/2</sup>, which keeps it stable in the RMS-to-RMS operator norm. Attention blocks are square and get 1. Muon normalizes the gradient magnitude away, so no ε correction is needed. In an MoE, orthogonalize each expert as its own matrix. Orthogonalizing the stacked expert tensor couples the experts and, after tied initialization, shrinks each expert's update by about <i>M</i><sup>−1/2</sup>. Embeddings, the unembedding and normalization gains keep AdamW.</p>
 
 <h2 id="why">Appendix B: Why <span class="nt">μ</span>P is not fully scale-stable in MoEs</h2>
 
@@ -757,18 +763,19 @@
 <section class="refs">
   <h2>References</h2>
   <ol>
-    <li id="ref-malasnicki">J. Małaśnicki, K. Ciebiera, M. Boruń, M. Pióro, J. Ludziejewski, M. Stefaniak, M. Krutul, S. Jaszczur, M. Cygan, K. Adamczewski, et al. μ-Parametrization for mixture of experts. arXiv:2508.09752, 2025.</li>
-    <li id="ref-jiang">T. Jiang, B. Bordelon, C. Pehlevan, B. Hanin. Hyperparameter transfer with mixture-of-expert layers. arXiv:2601.20205, 2026.</li>
-    <li id="ref-bordelon">B. Bordelon, L. Noci, M. B. Li, B. Hanin, C. Pehlevan. Depthwise hyperparameter transfer in residual networks: dynamics and scaling limit. ICLR, 2024.</li>
-    <li id="ref-completep">N. Dey, B. C. Zhang, L. Noci, M. Li, B. Bordelon, S. Bergsma, C. Pehlevan, B. Hanin, J. Hestness. Don't be lazy: CompleteP enables compute-efficient deep transformers. NeurIPS, 2025. arXiv:2505.01618.</li>
-    <li id="ref-switch">W. Fedus, B. Zoph, N. Shazeer. Switch Transformers: Scaling to trillion parameter models with simple and efficient sparsity. JMLR, 2022.</li>
-    <li id="ref-gumbel">W. Kool, H. van Hoof, M. Welling. Stochastic beams and where to find them: The Gumbel-top-k trick for sampling sequences without replacement. ICML, 2019.</li>
-    <li id="ref-dsv3">DeepSeek-AI. DeepSeek-V3 technical report. 2024.</li>
-    <li id="ref-qb">J. Su. Travels in MoE 6: promoting load balance via optimal assignment. Blog post, Scientific Spaces (in Chinese), 2026. <a href="https://kexue.fm/archives/11619" target="_blank" rel="noopener">kexue.fm/archives/11619</a>.</li>
-    <li id="ref-lossfree">L. Wang, H. Gao, C. Zhao, X. Sun, D. Dai. Auxiliary-loss-free load balancing strategy for mixture-of-experts. arXiv:2408.15664, 2024.</li>
-    <li id="ref-umup">C. Blake, C. Eichenberg, J. Dean, L. Balles, L. Y. Prince, B. Deiseroth, A. F. Cruz-Salinas, C. Luschi, S. Weinbach, D. Orr. u-μP: The unit-scaled maximal update parametrization. ICLR, 2025. arXiv:2407.17465.</li>
-    <li id="ref-lmo">T. Pethick et al. Training deep learning models with norm-constrained LMOs. ICML, 2025. arXiv:2502.07529.</li>
-    <li id="ref-muon">K. Jordan, Y. Jin, V. Boza, J. You, F. Cesista, L. Newhouse, J. Bernstein. Muon: An optimizer for hidden layers in neural networks. <a href="https://kellerjordan.github.io/posts/muon/" target="_blank" rel="noopener">kellerjordan.github.io/posts/muon</a>, 2024. NVIDIA, Emerging-Optimizers, 2025.</li>
+    <li id="ref-malasnicki" data-summary="Derives a μ-parametrization for MoE models with feature-learning guarantees across width, and shows that the optimal learning rate transfers across model sizes.">J. Małaśnicki, K. Ciebiera, M. Boruń, M. Pióro, J. Ludziejewski, M. Stefaniak, M. Krutul, S. Jaszczur, M. Cygan, K. Adamczewski, et al. μ-Parametrization for mixture of experts. arXiv:2508.09752, 2025.</li>
+    <li id="ref-jiang" data-summary="Proposes a parametrization for Transformers with MoE layers that covers width, depth, the number of experts and the expert width, justified by a DMFT analysis. Hyperparameters transfer from 51M to over 2B total parameters.">T. Jiang, B. Bordelon, C. Pehlevan, B. Hanin. Hyperparameter transfer with mixture-of-expert layers. ICML, 2026. arXiv:2601.20205.</li>
+    <li id="ref-bordelon" data-summary="Scales the residual branches by 1/√L on top of μP, so that learning rates transfer across depth as well as width, and characterizes the joint infinite-width and infinite-depth limit with DMFT.">B. Bordelon, L. Noci, M. B. Li, B. Hanin, C. Pehlevan. Depthwise hyperparameter transfer in residual networks: dynamics and scaling limit. ICLR, 2024.</li>
+    <li id="ref-completep" data-summary="Scales the residual branches by 1/L (CompleteP), which keeps every layer learning non-lazily as depth grows, transfers hyperparameters across depth and makes deep Transformers more compute-efficient.">N. Dey, B. C. Zhang, L. Noci, M. Li, B. Bordelon, S. Bergsma, C. Pehlevan, B. Hanin, J. Hestness. Don't be lazy: CompleteP enables compute-efficient deep transformers. NeurIPS, 2025. arXiv:2505.01618.</li>
+    <li id="ref-switch" data-summary="Routes each token to a single expert and introduces the simple auxiliary load-balancing loss that many later MoEs use, scaling sparse Transformers to a trillion parameters.">W. Fedus, B. Zoph, N. Shazeer. Switch Transformers: Scaling to trillion parameter models with simple and efficient sparsity. JMLR, 2022.</li>
+    <li id="ref-gumbel" data-summary="Shows that adding Gumbel noise to log-probabilities and taking the top k gives k samples without replacement, the trick behind Gumbel sampling of the active experts.">W. Kool, H. van Hoof, M. Welling. Stochastic beams and where to find them: The Gumbel-top-k trick for sampling sequences without replacement. ICML, 2019.</li>
+    <li id="ref-dsv3" data-summary="Technical report of DeepSeek-V3, a 671B-parameter MoE with 37B active parameters. It balances the experts mainly with auxiliary-loss-free bias terms and adds a small sequence-wise auxiliary loss on normalized scores.">DeepSeek-AI. DeepSeek-V3 technical report. 2024.</li>
+    <li id="ref-qb" data-summary="Introduces quantile balancing (QB), which views routing as an optimal assignment problem. Each expert’s routing bias is set from a quantile of the router scores, so that every expert receives its share of the tokens without an auxiliary loss or a bias learning rate.">J. Su. Travels in MoE 6: promoting load balance via optimal assignment. Blog post, Scientific Spaces (in Chinese), 2026. <a href="https://kexue.fm/archives/11619" target="_blank" rel="noopener">kexue.fm/archives/11619</a>.</li>
+    <li id="ref-qb-dial" data-summary="Validates quantile balancing in a 32B-total, 5B-active MoE trained on 326B tokens, with no loss spikes and no auxiliary loss or leading dense layers needed to balance the experts.">L. Dial. Mixture of Experts Quantile Balancing: Validated at 32B-A5B (1e22 FLOPs) Scale. Blog post, Open Athena, 2026. <a href="https://openathena.ai/blog/quantile-balancing/" target="_blank" rel="noopener">openathena.ai/blog/quantile-balancing</a>.</li>
+    <li id="ref-lossfree" data-summary="Balances the experts without an auxiliary loss by adding a per-expert bias to the scores used for top-K selection, raised for underloaded and lowered for overloaded experts.">L. Wang, H. Gao, C. Zhao, X. Sun, D. Dai. Auxiliary-loss-free load balancing strategy for mixture-of-experts. arXiv:2408.15664, 2024.</li>
+    <li id="ref-umup" data-summary="Combines μP with unit scaling, so that weights, activations and gradients start at unit scale. This makes hyperparameters easier to interpret and transfer, and simplifies low-precision training.">C. Blake, C. Eichenberg, J. Dean, L. Balles, L. Y. Prince, B. Deiseroth, A. F. Cruz-Salinas, C. Luschi, S. Weinbach, D. Orr. u-μP: The unit-scaled maximal update parametrization. ICLR, 2025. arXiv:2407.17465.</li>
+    <li id="ref-lmo" data-summary="Treats optimizers as linear minimization oracles over a norm ball chosen per layer. This gives learning rates that transfer across width and covers optimizers such as Muon as special cases.">T. Pethick et al. Training deep learning models with norm-constrained LMOs. ICML, 2025. arXiv:2502.07529.</li>
+    <li id="ref-muon" data-summary="Muon orthogonalizes the momentum of each 2-D weight matrix with a few Newton–Schulz iterations before the update. NVIDIA’s Emerging-Optimizers library provides the implementation we follow.">K. Jordan, Y. Jin, V. Boza, J. You, F. Cesista, L. Newhouse, J. Bernstein. Muon: An optimizer for hidden layers in neural networks. <a href="https://kellerjordan.github.io/posts/muon/" target="_blank" rel="noopener">kellerjordan.github.io/posts/muon</a>, 2024. NVIDIA, Emerging-Optimizers, 2025.</li>
   </ol>
 </section>
 
@@ -1526,5 +1533,65 @@
     draw();
   }
 
+})();
+</script>
+
+<script>
+// Reference preview: hovering or focusing a citation shows the reference's summary and entry.
+// Touch screens: the first tap shows the card, a second tap on the same citation jumps to the list.
+(() => {
+  const refs = {};
+  document.querySelectorAll('.refs li[id]').forEach((li, i) => { refs[li.id] = { n: i + 1, li }; });
+  const pop = document.createElement('div');
+  pop.className = 'refpop'; pop.id = 'refpop'; pop.setAttribute('role', 'tooltip'); pop.hidden = true;
+  document.body.appendChild(pop);
+  const touch = matchMedia('(hover: none)').matches;
+  let cur = null, hideT = null;
+  function fill(a) {
+    const r = refs[a.getAttribute('href').slice(1)];
+    if (!r) return false;
+    pop.textContent = '';
+    if (r.li.dataset.summary) {
+      const p = document.createElement('p'); p.className = 'rp-sum'; p.textContent = r.li.dataset.summary; pop.appendChild(p);
+    }
+    const e = document.createElement('p'); e.className = 'rp-ref';
+    e.innerHTML = '<span class="rp-n">[' + r.n + ']</span> ' + r.li.innerHTML;
+    pop.appendChild(e);
+    return true;
+  }
+  function place(a) {
+    pop.style.left = '0px'; pop.style.top = '0px'; pop.hidden = false;
+    const b = a.getBoundingClientRect(), vw = document.documentElement.clientWidth, g = 12;
+    const w = pop.offsetWidth, h = pop.offsetHeight;
+    const x = Math.max(g, Math.min(b.left + b.width / 2 - w / 2, vw - w - g));
+    let y = b.bottom + 8;
+    if (y + h > innerHeight - g && b.top - 8 - h > g) y = b.top - 8 - h;
+    pop.style.left = (x + scrollX) + 'px'; pop.style.top = (y + scrollY) + 'px';
+  }
+  function show(a) {
+    clearTimeout(hideT);
+    if (cur === a && !pop.hidden) return;
+    if (!fill(a)) return;
+    if (cur) cur.removeAttribute('aria-describedby');
+    cur = a; a.setAttribute('aria-describedby', 'refpop'); place(a);
+  }
+  function hide() { clearTimeout(hideT); pop.hidden = true; if (cur) cur.removeAttribute('aria-describedby'); cur = null; }
+  function hideSoon() { clearTimeout(hideT); hideT = setTimeout(hide, 200); }
+  document.querySelectorAll('a.cite[href^="#ref-"]').forEach(a => {
+    if (touch) {
+      a.addEventListener('click', e => { if (cur !== a) { e.preventDefault(); show(a); } else hide(); });
+    } else {
+      a.addEventListener('mouseenter', () => show(a));
+      a.addEventListener('mouseleave', hideSoon);
+      a.addEventListener('focus', () => show(a));
+      a.addEventListener('blur', () => { if (!pop.matches(':hover')) hideSoon(); });
+      a.addEventListener('click', hide);
+    }
+  });
+  pop.addEventListener('mouseenter', () => clearTimeout(hideT));
+  pop.addEventListener('mouseleave', hideSoon);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+  document.addEventListener('click', e => { if (cur && !pop.contains(e.target) && !e.target.closest('a.cite')) hide(); });
+  addEventListener('resize', () => { if (cur) place(cur); });
 })();
 </script>
